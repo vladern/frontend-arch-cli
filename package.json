@@ -1,0 +1,64 @@
+{
+  "name": "create-fe-arch",
+  "version": "0.1.0",
+  "description": "Interactive CLI that recommends and scaffolds modern frontend architectures and AI-augmented engineering guardrails.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vladern/frontend-arch-cli.git"
+  },
+  "homepage": "https://github.com/vladern/frontend-arch-cli#readme",
+  "bugs": {
+    "url": "https://github.com/vladern/frontend-arch-cli/issues"
+  },
+  "bin": {
+    "create-fe-arch": "./dist/cli/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "tsx src/cli/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "cli",
+    "frontend",
+    "architecture",
+    "hexagonal",
+    "feature-sliced",
+    "astro",
+    "nextjs",
+    "angular",
+    "tdd",
+    "ai-agents"
+  ],
+  "dependencies": {
+    "@clack/prompts": "^0.10.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

@@ -11,9 +11,6 @@ An interactive TypeScript CLI that guides developers and teams through scaffoldi
 
 ## Preview
 
-<!-- Replace with your terminal GIF or screenshot (e.g., recorded with Charmbracelet VHS or asciinema) -->
-![create-fe-arch terminal walkthrough](docs/assets/demo-placeholder.gif)
-
 ```text
 ┌  create-fe-arch v0.1.0 — Architecture & Agentic Scaffolder
 │

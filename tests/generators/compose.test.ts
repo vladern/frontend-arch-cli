@@ -860,6 +860,10 @@ describe("Generators — Pure Virtual File Composer", () => {
     );
     expect(getFile(astroStrict.files, ".gitignore")).toContain("!.env.example");
     expect(getFile(astroStrict.files, ".env.example")).toContain("PUBLIC_APP_URL=");
+    expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain("actions/checkout@v6");
+    expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain(
+      "actions/setup-node@v6",
+    );
     expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain("npm run typecheck");
     expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain("npm test");
 

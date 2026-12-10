@@ -2,10 +2,13 @@ import type {
   AgenticMode,
   ArchitecturePattern,
   DomainComplexity,
+  FontPreset,
   Framework,
   GuardrailsProfile,
   ProductNature,
   Recommendation,
+  StylingApproach,
+  ThemePreset,
 } from "./types.js";
 
 const FRAMEWORK_RECOMMENDATIONS: Record<ProductNature, Recommendation<Framework>> = {
@@ -63,11 +66,11 @@ const ARCHITECTURE_RECOMMENDATIONS: Record<
     value: "hexagonal",
     label: "Hexagonal Architecture (Ports & Adapters)",
     rationale:
-      "Isolates critical business rules in domain/ and application/ behind typed Ports & Adapters, decoupling core logic from UI frameworks and external data sources.",
+      "Encapsulates domain/, infrastructure/, and ui/ behind typed Ports & Adapters (with optional application/ on-demand) inside vertical page-section slices, keeping layout/, router, reusable components/shared/, and shared/utils/ cleanly separated.",
     highlights: [
-      "Explicit layers: domain/, application/, infrastructure/, ui/",
-      "Typed Port interfaces with strict dependency inversion",
-      "Swappable data sources and high-confidence unit testing",
+      "Vertical slices: layout/, router, components/pages/<page>/<section>/{ui,domain,infrastructure}",
+      "Pure reusable components in components/shared/ and cross-page helpers in shared/utils/",
+      "Typed Port interfaces per slice with optional application/ for multi-port orchestration",
     ],
   },
 };
@@ -101,6 +104,31 @@ const GUARDRAILS_PROFILES: Record<AgenticMode, GuardrailsProfile> = {
   },
 };
 
+const STYLING_RECOMMENDATIONS: Record<StylingApproach, Recommendation<StylingApproach>> = {
+  tailwind: {
+    value: "tailwind",
+    label: "Tailwind CSS v4",
+    rationale:
+      "Utility-first CSS-first setup (@theme + @import 'tailwindcss') keeps styling co-located with markup—ideal for fast MVPs and low-token AI workflows with minimal context switching.",
+    highlights: [
+      "Zero CSS file-switching for rapid iteration and AI code generation",
+      "CSS-first v4 setup with @theme design tokens and automatic dead-style purging",
+      "Consistent spacing, typography, and color constraints out of the box",
+    ],
+  },
+  "vanilla-css": {
+    value: "vanilla-css",
+    label: "Modern Vanilla CSS",
+    rationale:
+      "Standards-first CSS with zero external styling dependencies—using native @layer cascade control, :root design tokens, logical properties, and framework-native scoping to match Hexagonal longevity.",
+    highlights: [
+      "Zero external styling dependencies or CSS framework lock-in",
+      "Predictable specificity via @layer, :where(), and :root semantic tokens",
+      "Framework-native scoping (Astro <style>, Next.js CSS Modules, Angular ViewEncapsulation)",
+    ],
+  },
+};
+
 export function recommendFramework(productNature: ProductNature): Recommendation<Framework> {
   return FRAMEWORK_RECOMMENDATIONS[productNature];
 }
@@ -113,4 +141,64 @@ export function recommendArchitecture(
 
 export function resolveGuardrails(agenticMode: AgenticMode): GuardrailsProfile {
   return GUARDRAILS_PROFILES[agenticMode];
+}
+
+export function recommendStyling(
+  architecture: ArchitecturePattern,
+  agenticMode: AgenticMode,
+): Recommendation<StylingApproach> {
+  if (architecture === "hexagonal" && agenticMode === "strict-tdd") {
+    return STYLING_RECOMMENDATIONS["vanilla-css"];
+  }
+  return STYLING_RECOMMENDATIONS.tailwind;
+}
+
+const DEFAULT_THEME_BY_PRODUCT: Record<ProductNature, ThemePreset> = {
+  marketing: "emerald",
+  saas: "ocean",
+  enterprise: "slate",
+};
+
+export function defaultThemePresetFor(productNature: ProductNature): ThemePreset {
+  return DEFAULT_THEME_BY_PRODUCT[productNature];
+}
+
+const FONT_RECOMMENDATIONS: Record<ProductNature, Recommendation<FontPreset>> = {
+  marketing: {
+    value: "editorial",
+    label: "Editorial Display (Space Grotesk + Inter)",
+    rationale:
+      "Marketing and landing pages rely on distinctive display typography to establish brand identity—self-hosted variable fonts (next/font or @fontsource-variable) deliver that without third-party Google Fonts roundtrips, privacy leaks, or CLS font jumps.",
+    highlights: [
+      "Pairs Space Grotesk display headings with Inter body copy for clear editorial hierarchy",
+      "Self-hosted at build time for fast LCP and zero third-party font network requests",
+      "Fallback font metrics and swap behavior protect Core Web Vitals (zero CLS)",
+    ],
+  },
+  saas: {
+    value: "modern-sans",
+    label: "Modern UI Sans (Inter + JetBrains Mono)",
+    rationale:
+      "Dynamic SaaS apps and storefronts benefit from neutral, high-legibility UI typography paired with a crisp monospace font for IDs, SKUs, and technical metadata—self-hosted locally for consistent cross-OS rendering.",
+    highlights: [
+      "Inter variable font keeps dense SaaS UI controls, badges, and tables sharp across platforms",
+      "JetBrains Mono cleanly distinguishes paths, SKUs, and technical codes",
+      "Self-hosted locally via framework font loaders with zero external CDN requests",
+    ],
+  },
+  enterprise: {
+    value: "system",
+    label: "System Font Stack (Zero Web Font Overhead)",
+    rationale:
+      "Internal enterprise backoffices prioritize instant load time and native OS legibility over custom brand display fonts—using system-ui eliminates web font downloads, extra packages, and FOUT/CLS entirely.",
+    highlights: [
+      "Uses system-ui and native OS monospace stacks with zero additional font packages",
+      "Instant text paint with zero font swap delay or layout shift (0 CLS)",
+      "Familiar platform rendering for high-density data tables and admin forms",
+    ],
+  },
+};
+
+export function recommendFontPreset(productNature: ProductNature): Recommendation<FontPreset> {
+  return FONT_RECOMMENDATIONS[productNature];
 }

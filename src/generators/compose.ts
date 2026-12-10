@@ -6,6 +6,8 @@ import { generateModularFiles } from "./architectures/modular.js";
 import { generateAngularFiles } from "./frameworks/angular.js";
 import { generateAstroFiles } from "./frameworks/astro.js";
 import { generateNextjsFiles } from "./frameworks/nextjs.js";
+import { generateEslintFiles } from "./linting/eslint.js";
+import { generateStylingFiles } from "./styling/styles.js";
 import type {
   GeneratorContribution,
   PackageContribution,
@@ -61,6 +63,7 @@ function buildTsConfig(blueprint: ArchitectureBlueprint): string {
 
   const compilerOptions: Record<string, unknown> = {
     target: "ES2022",
+    lib: ["DOM", "DOM.Iterable", "ES2022"],
     module: "ESNext",
     moduleResolution: "Bundler",
     strict: true,
@@ -73,6 +76,12 @@ function buildTsConfig(blueprint: ArchitectureBlueprint): string {
 
   if (blueprint.framework === "nextjs") {
     compilerOptions.jsx = "preserve";
+    compilerOptions.incremental = true;
+    compilerOptions.plugins = [{ name: "next" }];
+  }
+
+  if (blueprint.framework === "angular") {
+    compilerOptions.experimentalDecorators = true;
   }
 
   if (strictGuardrails) {
@@ -122,11 +131,17 @@ ${entry.mitigations.map((mitigation) => `- ${mitigation}`).join("\n")}
 - **Domain Complexity:** \`${blueprint.domainComplexity}\`
 - **Architecture Pattern:** \`${blueprint.architecture}\`${blueprint.architectureOverridden ? ` *(override; recommended \`${blueprint.recommendedArchitecture}\`)*` : " *(recommended)*"}
 - **Agentic Mode:** \`${blueprint.agenticMode}\`
+- **Styling Approach:** \`${blueprint.styling}\`${blueprint.stylingOverridden ? ` *(override; recommended \`${blueprint.recommendedStyling}\`)*` : " *(recommended)*"}
+- **Theme Preset:** \`${blueprint.themePreset}\` *(Light & Dark mode)*
+- **Typography:** \`${blueprint.fontPreset}\`${blueprint.fontPresetOverridden ? ` *(override; recommended \`${blueprint.recommendedFontPreset}\`)*` : " *(recommended)*"}
+- **CodeGraph MCP:** \`${blueprint.codeGraphEnabled ? "enabled" : "disabled"}\`
 
 ## Decision Rationale
 - **Framework:** ${blueprint.rationale.framework}
 - **Architecture:** ${blueprint.rationale.architecture}
 - **Agentic Guardrails:** ${blueprint.rationale.agenticMode}
+- **Styling:** ${blueprint.rationale.styling}
+- **Typography:** ${blueprint.rationale.typography}
 
 ## Logged Override Trade-offs
 ${tradeoffSection}`;
@@ -140,12 +155,16 @@ Scaffolded with \`create-fe-arch\`.
 - **Framework:** \`${blueprint.framework}\`
 - **Architecture:** \`${blueprint.architecture}\`
 - **Agentic Mode:** \`${blueprint.agenticMode}\`
+- **Styling:** \`${blueprint.styling}\`
+- **Theme Preset:** \`${blueprint.themePreset}\` (Light & Dark)
+- **Typography:** \`${blueprint.fontPreset}\`
 
 ## Commands
 
 \`\`\`bash
 npm install
-npm run dev
+${blueprint.codeGraphEnabled ? "codegraph init\n" : ""}npm run dev
+npm run format
 npm run lint
 npm run typecheck${blueprint.guardrails.testingSetup ? "\nnpm test" : ""}
 \`\`\`
@@ -170,7 +189,7 @@ function selectArchitectureContribution(blueprint: ArchitectureBlueprint): Gener
     case "modular":
       return generateModularFiles();
     case "hexagonal":
-      return generateHexagonalFiles();
+      return generateHexagonalFiles(blueprint);
   }
 }
 
@@ -183,11 +202,67 @@ function selectAgenticContribution(blueprint: ArchitectureBlueprint): GeneratorC
   }
 }
 
+const EDITOR_CONFIG = `root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+`;
+
+function buildEnvExample(blueprint: ArchitectureBlueprint): string {
+  const header =
+    "# Environment variables template. Copy to .env (or .env.local) and never commit real secrets.\n";
+
+  switch (blueprint.framework) {
+    case "astro":
+      return `${header}PUBLIC_APP_URL=http://localhost:4321\n`;
+    case "nextjs":
+      return `${header}NEXT_PUBLIC_APP_URL=http://localhost:3000\n`;
+    case "angular":
+      return `${header}APP_ENV=development\n`;
+  }
+}
+
+function buildFaviconSvg(blueprint: ArchitectureBlueprint): string {
+  const accentMap = {
+    ocean: "#2563eb",
+    slate: "#0f172a",
+    emerald: "#059669",
+  } as const;
+  const rawInitial = blueprint.projectName.slice(0, 1).toUpperCase();
+  const safeInitial = /^[A-Z0-9]$/.test(rawInitial) ? rawInitial : "A";
+  const accent = accentMap[blueprint.themePreset];
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="${blueprint.projectName}">
+  <rect width="32" height="32" rx="8" fill="${accent}" />
+  <text x="16" y="21" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#ffffff">${safeInitial}</text>
+</svg>
+`;
+}
+
+function buildRobotsTxt(blueprint: ArchitectureBlueprint): string {
+  if (blueprint.productNature === "enterprise") {
+    return `User-agent: *
+Disallow: /
+`;
+  }
+
+  return `User-agent: *
+Allow: /
+`;
+}
+
 export function composeBlueprint(blueprint: ArchitectureBlueprint): ScaffoldPlan {
   const contributions = [
     selectFrameworkContribution(blueprint),
     selectArchitectureContribution(blueprint),
     selectAgenticContribution(blueprint),
+    generateEslintFiles(blueprint),
+    generateStylingFiles(blueprint),
   ];
 
   const pkgContributions = contributions
@@ -198,6 +273,14 @@ export function composeBlueprint(blueprint: ArchitectureBlueprint): ScaffoldPlan
 
   const baseFiles: VirtualFile[] = [
     {
+      path: ".editorconfig",
+      content: EDITOR_CONFIG,
+    },
+    {
+      path: ".env.example",
+      content: buildEnvExample(blueprint),
+    },
+    {
       path: ".gitignore",
       content: `node_modules/
 dist/
@@ -207,7 +290,16 @@ dist/
 coverage/
 .env
 .env.*
+!.env.example${blueprint.codeGraphEnabled ? "\n.codegraph/" : ""}
 `,
+    },
+    {
+      path: "public/favicon.svg",
+      content: buildFaviconSvg(blueprint),
+    },
+    {
+      path: "public/robots.txt",
+      content: buildRobotsTxt(blueprint),
     },
     {
       path: "package.json",

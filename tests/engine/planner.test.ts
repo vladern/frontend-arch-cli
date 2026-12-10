@@ -115,4 +115,103 @@ describe("Decision Engine — Blueprint Planner", () => {
     }
     expect(count).toBe(12);
   });
+
+  it("enables CodeGraph only when explicitly opted in under strict-tdd mode", () => {
+    const defaultPlan = createBlueprint({
+      projectName: "default-plan",
+      productNature: "saas",
+      domainComplexity: "complex",
+      agenticMode: "strict-tdd",
+    });
+    expect(defaultPlan.codeGraphEnabled).toBe(false);
+
+    const enabledPlan = createBlueprint({
+      projectName: "codegraph-plan",
+      productNature: "saas",
+      domainComplexity: "complex",
+      agenticMode: "strict-tdd",
+      enableCodeGraph: true,
+    });
+    expect(enabledPlan.codeGraphEnabled).toBe(true);
+
+    const lowTokenPlan = createBlueprint({
+      projectName: "lean-plan",
+      productNature: "saas",
+      domainComplexity: "pragmatic",
+      agenticMode: "low-token",
+      enableCodeGraph: true,
+    });
+    expect(lowTokenPlan.codeGraphEnabled).toBe(false);
+  });
+
+  it("resolves default styling and records explicit styling override trade-offs", () => {
+    const hexStrict = createBlueprint({
+      projectName: "hex-strict",
+      productNature: "enterprise",
+      domainComplexity: "complex",
+      agenticMode: "strict-tdd",
+    });
+    expect(hexStrict.recommendedStyling).toBe("vanilla-css");
+    expect(hexStrict.styling).toBe("vanilla-css");
+    expect(hexStrict.stylingOverridden).toBe(false);
+    expect(hexStrict.rationale.styling.length).toBeGreaterThan(10);
+
+    const overridden = createBlueprint({
+      projectName: "hex-tw",
+      productNature: "enterprise",
+      domainComplexity: "complex",
+      agenticMode: "strict-tdd",
+      stylingOverride: "tailwind",
+    });
+    expect(overridden.recommendedStyling).toBe("vanilla-css");
+    expect(overridden.styling).toBe("tailwind");
+    expect(overridden.stylingOverridden).toBe(true);
+    expect(overridden.tradeoffs).toHaveLength(1);
+    expect(overridden.tradeoffs[0]?.dimension).toBe("styling");
+  });
+
+  it("assigns default themePreset from productNature and respects explicit themePreset", () => {
+    const marketingPlan = createBlueprint({
+      projectName: "brand-site",
+      productNature: "marketing",
+      domainComplexity: "pragmatic",
+      agenticMode: "low-token",
+    });
+    expect(marketingPlan.themePreset).toBe("emerald");
+
+    const customThemePlan = createBlueprint({
+      projectName: "custom-saas",
+      productNature: "saas",
+      domainComplexity: "complex",
+      agenticMode: "strict-tdd",
+      themePreset: "slate",
+    });
+    expect(customThemePlan.themePreset).toBe("slate");
+  });
+
+  it("resolves recommended fontPreset and logs explicit typography override trade-offs", () => {
+    const defaultMarketing = createBlueprint({
+      projectName: "brand-fonts",
+      productNature: "marketing",
+      domainComplexity: "pragmatic",
+      agenticMode: "low-token",
+    });
+    expect(defaultMarketing.recommendedFontPreset).toBe("editorial");
+    expect(defaultMarketing.fontPreset).toBe("editorial");
+    expect(defaultMarketing.fontPresetOverridden).toBe(false);
+    expect(defaultMarketing.rationale.typography.length).toBeGreaterThan(20);
+
+    const overridden = createBlueprint({
+      projectName: "brand-system-fonts",
+      productNature: "marketing",
+      domainComplexity: "pragmatic",
+      agenticMode: "low-token",
+      fontPresetOverride: "system",
+    });
+    expect(overridden.recommendedFontPreset).toBe("editorial");
+    expect(overridden.fontPreset).toBe("system");
+    expect(overridden.fontPresetOverridden).toBe(true);
+    expect(overridden.tradeoffs).toHaveLength(1);
+    expect(overridden.tradeoffs[0]?.dimension).toBe("typography");
+  });
 });

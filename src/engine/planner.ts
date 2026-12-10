@@ -1,5 +1,17 @@
-import { recommendArchitecture, recommendFramework, resolveGuardrails } from "./rules.js";
-import { evaluateArchitectureTradeoff, evaluateFrameworkTradeoff } from "./tradeoffs.js";
+import {
+  defaultThemePresetFor,
+  recommendArchitecture,
+  recommendFontPreset,
+  recommendFramework,
+  recommendStyling,
+  resolveGuardrails,
+} from "./rules.js";
+import {
+  evaluateArchitectureTradeoff,
+  evaluateFrameworkTradeoff,
+  evaluateStylingTradeoff,
+  evaluateTypographyTradeoff,
+} from "./tradeoffs.js";
 import {
   type ArchitectureBlueprint,
   type DecisionInput,
@@ -39,6 +51,14 @@ export function createBlueprint(input: DecisionInput): ArchitectureBlueprint {
   const architectureOverridden = architecture !== architectureRec.value;
 
   const guardrails = resolveGuardrails(input.agenticMode);
+  const stylingRec = recommendStyling(architecture, input.agenticMode);
+  const styling = input.stylingOverride ?? stylingRec.value;
+  const stylingOverridden = styling !== stylingRec.value;
+  const themePreset = input.themePreset ?? defaultThemePresetFor(input.productNature);
+  const fontRec = recommendFontPreset(input.productNature);
+  const fontPreset = input.fontPresetOverride ?? fontRec.value;
+  const fontPresetOverridden = fontPreset !== fontRec.value;
+  const codeGraphEnabled = input.agenticMode === "strict-tdd" && input.enableCodeGraph === true;
 
   const tradeoffs: TradeoffEntry[] = [];
   const frameworkTradeoff = evaluateFrameworkTradeoff(input.productNature, framework);
@@ -49,6 +69,16 @@ export function createBlueprint(input: DecisionInput): ArchitectureBlueprint {
   const architectureTradeoff = evaluateArchitectureTradeoff(input.domainComplexity, architecture);
   if (architectureTradeoff !== null) {
     tradeoffs.push(architectureTradeoff);
+  }
+
+  const stylingTradeoff = evaluateStylingTradeoff(stylingRec.value, styling);
+  if (stylingTradeoff !== null) {
+    tradeoffs.push(stylingTradeoff);
+  }
+
+  const typographyTradeoff = evaluateTypographyTradeoff(input.productNature, fontPreset);
+  if (typographyTradeoff !== null) {
+    tradeoffs.push(typographyTradeoff);
   }
 
   return {
@@ -62,11 +92,21 @@ export function createBlueprint(input: DecisionInput): ArchitectureBlueprint {
     architecture,
     architectureOverridden,
     agenticMode: input.agenticMode,
+    recommendedStyling: stylingRec.value,
+    styling,
+    stylingOverridden,
+    themePreset,
+    recommendedFontPreset: fontRec.value,
+    fontPreset,
+    fontPresetOverridden,
+    codeGraphEnabled,
     guardrails,
     rationale: {
       framework: frameworkRec.rationale,
       architecture: architectureRec.rationale,
       agenticMode: guardrails.summary,
+      styling: stylingRec.rationale,
+      typography: fontRec.rationale,
     },
     tradeoffs,
   };

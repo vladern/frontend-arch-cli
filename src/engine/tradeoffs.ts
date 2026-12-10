@@ -1,9 +1,11 @@
-import { recommendArchitecture, recommendFramework } from "./rules.js";
+import { recommendArchitecture, recommendFontPreset, recommendFramework } from "./rules.js";
 import type {
   ArchitecturePattern,
   DomainComplexity,
+  FontPreset,
   Framework,
   ProductNature,
+  StylingApproach,
   TradeoffEntry,
 } from "./types.js";
 
@@ -152,6 +154,154 @@ export function evaluateArchitectureTradeoff(
     mitigations: [
       "Keep pure domain functions isolated in dedicated feature services/models",
       "Enforce strict unidirectional dependency boundaries via lint rules and code reviews",
+    ],
+  };
+}
+
+export function evaluateStylingTradeoff(
+  recommended: StylingApproach,
+  chosen: StylingApproach,
+): TradeoffEntry | null {
+  if (chosen === recommended) {
+    return null;
+  }
+
+  if (recommended === "tailwind" && chosen === "vanilla-css") {
+    return {
+      dimension: "styling",
+      recommended,
+      chosen,
+      summary:
+        "Choosing Modern Vanilla CSS over Tailwind CSS v4 for a rapid or low-token workflow requires keeping separate stylesheets synchronized with markup.",
+      risks: [
+        "Slightly slower initial UI prototyping compared to inline utility classes",
+        "AI agents must read and update both markup and CSS files per component",
+      ],
+      mitigations: [
+        "Centralize shared design tokens in :root and keep component CSS co-located",
+        "Use @layer and :where() to avoid specificity conflicts",
+      ],
+    };
+  }
+
+  return {
+    dimension: "styling",
+    recommended,
+    chosen,
+    summary:
+      "Choosing Tailwind CSS v4 over Modern Vanilla CSS in a strict-TDD Hexagonal codebase trades zero-dependency web standards for utility-class velocity and Tailwind coupling.",
+    risks: [
+      "Adds Tailwind compiler/PostCSS/Vite dependency and version upgrade surface",
+      "More verbose class lists in templates when composing complex variants",
+    ],
+    mitigations: [
+      "Keep design tokens explicit in @theme inside the global stylesheet",
+      "Extract repeated patterns into shared UI components rather than long utility chains",
+    ],
+  };
+}
+
+type TypographyOverrideKey = `${ProductNature}->${FontPreset}`;
+
+const TYPOGRAPHY_TRADEOFFS: Partial<
+  Record<TypographyOverrideKey, Omit<TradeoffEntry, "dimension" | "recommended" | "chosen">>
+> = {
+  "marketing->system": {
+    summary:
+      "Choosing System Font Stack over Editorial Display for a marketing site trades distinctive brand character across OSes for zero web font payload.",
+    risks: [
+      "Headings fall back to OS-specific system fonts (Segoe UI / SF Pro), making the landing page feel generic",
+      "Line breaks and hero headline metrics vary slightly between Windows, macOS, and Linux",
+    ],
+    mitigations: [
+      "Tune hero max-inline-size, letter-spacing, and visual accent contrast to maintain hierarchy",
+      "Add self-hosted @fontsource-variable or next/font brand typography before public launch if needed",
+    ],
+  },
+  "marketing->modern-sans": {
+    summary:
+      "Choosing Modern UI Sans over Editorial Display on a marketing site trades expressive hero typography for neutral application-style UI sans and monospace assets.",
+    risks: [
+      "Hero headlines have less brand differentiation than a dedicated display face",
+      "Bundles a monospace font even if the landing page shows minimal code or identifiers",
+    ],
+    mitigations: [
+      "Use tighter headline tracking and stronger weight contrast to distinguish hero titles",
+      "Switch to an editorial display font later if brand storytelling grows beyond product UI",
+    ],
+  },
+  "saas->system": {
+    summary:
+      "Choosing System Font Stack over Modern UI Sans for a SaaS app trades cross-platform metric consistency for zero font download overhead.",
+    risks: [
+      "Dense product cards, badges, and prices wrap slightly differently across Windows, macOS, and Linux",
+      "SKUs and technical identifiers rely on varying OS monospace defaults",
+    ],
+    mitigations: [
+      "Keep generous spacing and avoid brittle fixed-width containers on text labels",
+      "Use tabular-nums where numeric columns and prices align vertically",
+    ],
+  },
+  "saas->editorial": {
+    summary:
+      "Choosing Editorial Display over Modern UI Sans for a SaaS app emphasizes marketing-style headings while dropping self-hosted monospace for IDs and SKUs.",
+    risks: [
+      "Order IDs, SKUs, and diagnostic labels fall back to OS monospace fonts",
+      "Display heading proportions may require tightening on dense interactive views",
+    ],
+    mitigations: [
+      "Use explicit font-display only on primary page titles and keep controls in body sans",
+      "Add a self-hosted monospace package if code or telemetry views expand",
+    ],
+  },
+  "enterprise->editorial": {
+    summary:
+      "Choosing Editorial Display over System Font Stack for an enterprise backoffice adds web font assets and packages where zero-latency OS typography already excels.",
+    risks: [
+      "Adds extra font files to download or bundle without clear productivity gain for internal operators",
+      "Display headings can reduce scannability in compact admin layouts",
+    ],
+    mitigations: [
+      "Scope --font-display strictly to top-level view headings and keep tables in --font-sans",
+      "Use self-hosted WOFF2 variable subsets so internal networks load fonts reliably offline/on VPN",
+    ],
+  },
+  "enterprise->modern-sans": {
+    summary:
+      "Choosing Modern UI Sans over System Font Stack for an enterprise backoffice trades zero-dependency OS rendering for consistent cross-OS web font assets.",
+    risks: [
+      "Introduces font package dependencies and font asset bytes into internal admin bundles",
+      "First-paint font swap may occur briefly on cold cache if not preloaded",
+    ],
+    mitigations: [
+      "Keep self-hosted variable font packages (no third-party Google Fonts calls behind corporate firewalls)",
+      "Rely on JetBrains Mono for audit logs, record IDs, and operational tables",
+    ],
+  },
+};
+
+export function evaluateTypographyTradeoff(
+  productNature: ProductNature,
+  chosenFont: FontPreset,
+): TradeoffEntry | null {
+  const recommended = recommendFontPreset(productNature).value;
+  if (chosenFont === recommended) {
+    return null;
+  }
+
+  const key: TypographyOverrideKey = `${productNature}->${chosenFont}`;
+  const detail = TYPOGRAPHY_TRADEOFFS[key];
+
+  return {
+    dimension: "typography",
+    recommended,
+    chosen: chosenFont,
+    summary:
+      detail?.summary ??
+      `Overrode recommended typography (${recommended}) with ${chosenFont} for ${productNature}.`,
+    risks: detail?.risks ?? ["Deviates from the default typography fit for this product nature."],
+    mitigations: detail?.mitigations ?? [
+      "Verify LCP, CLS, and visual hierarchy across target operating systems.",
     ],
   };
 }

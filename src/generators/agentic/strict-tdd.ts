@@ -3,12 +3,26 @@ import type { GeneratorContribution, VirtualFile } from "../types.js";
 
 function buildBoundaryRules(blueprint: ArchitectureBlueprint): string {
   if (blueprint.architecture === "hexagonal") {
-    return `# Architecture Boundaries — Hexagonal (Ports & Adapters)
+    const angularDiNote =
+      blueprint.framework === "angular"
+        ? "\n7. Angular DI: export `InjectionToken` and `provideX()` from `ui/composition-root.ts` and wire them in `Route.providers` or `@Component.providers`—components MUST inject tokens without importing `infrastructure/`."
+        : "";
 
-1. \`src/domain/\` MUST NOT import from \`application/\`, \`infrastructure/\`, \`ui/\`, or framework packages (${blueprint.framework}).
-2. \`src/application/\` MAY import only from \`src/domain/\` (entities and Port interfaces).
-3. \`src/infrastructure/\` implements Port interfaces defined in \`src/domain/ports/\`.
-4. \`src/ui/\` wires adapters in \`composition-root.ts\` and invokes application use cases—never bypass use cases to call adapters directly.
+    return `# Architecture Boundaries — Vertical-Slice Hexagonal (Ports & Adapters)
+
+1. Organize top-level folders by responsibility—never global \`src/domain/\`, \`src/infrastructure/\`, or \`src/ui/\`:
+   - \`src/layout/\` for global shell layout (add local \`ui/domain/infrastructure\` only if it owns global state/streams).
+   - Framework router (\`src/pages/\` in Astro, \`src/app/\` in Next.js, \`src/app/pages/\` in Angular) as thin route shells.
+   - \`src/components/pages/<page>/<section>/\` for page sections, each encapsulating its own \`ui/\`, \`domain/\`, and \`infrastructure/\` when needed.
+   - \`src/components/shared/<component>/\` for reusable UI components (flat or Atomic Design); default to pure UI without \`domain/\` or \`infrastructure/\` unless genuinely complex.
+   - \`src/shared/utils/\` for cross-page helpers and shared contracts.
+2. Inside any slice (\`<page>/<section>/\` or \`layout/\`), \`domain/\` MUST NOT import from \`infrastructure/\`, \`ui/\`, \`application/\`, or framework packages (${blueprint.framework}).
+3. \`infrastructure/\` implements Port interfaces defined in its slice's \`domain/ports/\`.
+4. \`ui/\` wires adapters in \`composition-root.ts\` and consumes \`domain/\` ports and entities—never import concrete adapters outside \`composition-root.ts\`.
+5. \`application/\` is OPTIONAL per slice: introduce it on-demand only when a section orchestrates multiple ports or complex client state, restricting its imports to \`domain/\`.
+6. UI dependency direction is strictly one-way: \`router -> components/pages/<page>/<section> -> components/shared -> shared/utils\`. Page sections MUST NOT import from other pages, and \`components/shared/\` MUST NEVER import from \`components/pages/\`.${angularDiNote}
+
+These boundaries are enforced automatically by \`eslint.config.mjs\` (\`eslint-plugin-boundaries\` and \`no-restricted-imports\`).
 `;
   }
 
@@ -18,29 +32,32 @@ function buildBoundaryRules(blueprint: ArchitectureBlueprint): string {
 2. Features MUST NOT import internal files from other features; consume only public barrels or promote shared code to \`src/shared/\`.
 3. \`src/shared/\` MUST NOT import from \`src/features/\`.
 4. Keep business calculations pure so Vitest can verify them without booting ${blueprint.framework}.
+
+These boundaries are enforced automatically by \`eslint.config.mjs\` (\`eslint-plugin-boundaries\`).
 `;
 }
 
 function buildStarterTest(blueprint: ArchitectureBlueprint): VirtualFile {
   if (blueprint.architecture === "hexagonal") {
     return {
-      path: "tests/application/list-items.use-case.test.ts",
+      path: "tests/pages/home/items-overview.test.ts",
       content: `import { describe, expect, it } from "vitest";
-import { ListItemsUseCase } from "../../src/application/use-cases/list-items.use-case.js";
-import { InMemoryItemRepository } from "../../src/infrastructure/adapters/in-memory-item.repository.js";
+import { InMemoryItemRepository } from "../../../src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.js";
+import { createItemsOverviewContainer } from "../../../src/components/pages/home/items-overview/ui/composition-root.js";
+import { presentItemsOverview } from "../../../src/components/pages/home/items-overview/ui/items-overview.presenter.js";
 
-describe("ListItemsUseCase", () => {
-  it("returns only non-archived domain items", async () => {
+describe("Home items-overview section (vertical-slice hexagonal)", () => {
+  it("presents only non-archived domain items from the wired repository port", async () => {
     const repository = new InMemoryItemRepository([
-      { id: "1", title: "Visible", archived: false },
+      { id: "1", title: " Visible ", archived: false },
       { id: "2", title: "Hidden", archived: true },
     ]);
-    const useCase = new ListItemsUseCase(repository);
+    const { ports } = createItemsOverviewContainer(repository);
 
-    const items = await useCase.execute();
+    const items = await ports.itemRepository.findAll();
+    const cards = presentItemsOverview(items);
 
-    expect(items).toHaveLength(1);
-    expect(items[0]?.id).toBe("1");
+    expect(cards).toEqual([{ id: "1", label: "Visible" }]);
   });
 });
 `,
@@ -71,32 +88,6 @@ describe("listActiveCatalogItems", () => {
 }
 
 export function generateStrictTddFiles(blueprint: ArchitectureBlueprint): GeneratorContribution {
-  const biomeJson = {
-    $schema: "https://biomejs.dev/schemas/1.9.4/schema.json",
-    organizeImports: {
-      enabled: true,
-    },
-    formatter: {
-      enabled: true,
-      indentStyle: "space",
-      indentWidth: 2,
-      lineWidth: 100,
-    },
-    linter: {
-      enabled: true,
-      rules: {
-        recommended: true,
-        style: {
-          useImportType: "error",
-          noNonNullAssertion: "error",
-        },
-        suspicious: {
-          noExplicitAny: "error",
-        },
-      },
-    },
-  };
-
   const gentleAiConfig = {
     version: "1.0",
     project: blueprint.projectName,
@@ -117,20 +108,25 @@ export function generateStrictTddFiles(blueprint: ArchitectureBlueprint): Genera
         command: "npx",
         args: ["-y", "@upstash/context7-mcp"],
       },
+      ...(blueprint.codeGraphEnabled
+        ? {
+            codegraph: {
+              command: "codegraph",
+              args: ["serve", "--mcp"],
+            },
+          }
+        : {}),
     },
   };
 
   return {
     pkg: {
       scripts: {
-        lint: "biome check .",
-        "lint:fix": "biome check --write .",
         test: "vitest run",
         "test:watch": "vitest",
         prepare: "husky",
       },
       devDependencies: {
-        "@biomejs/biome": "^1.9.4",
         "@testing-library/dom": "^10.4.0",
         "@testing-library/user-event": "^14.6.1",
         husky: "^9.1.7",
@@ -152,7 +148,7 @@ export function generateStrictTddFiles(blueprint: ArchitectureBlueprint): Genera
 ## Mandatory TDD Workflow
 1. **Red:** Write failing unit/integration tests in \`tests/\` before writing production code.
 2. **Green:** Implement the minimal typed code required to pass the tests.
-3. **Refactor:** Clean up duplication while keeping all tests, typechecks, and Biome lint green.
+3. **Refactor:** Clean up duplication while keeping all tests, typechecks, and ESLint checks green.
 
 ## Verification Gate (Required Before Any Commit or PR)
 \`\`\`bash
@@ -160,9 +156,9 @@ npm run lint && npm run typecheck && npm test
 \`\`\`
 
 ## Guardrails
-- Follow \`.gentleai/rules/architecture-boundaries.md\` strictly.
+- Follow \`.gentleai/rules/architecture-boundaries.md\` strictly (enforced by \`eslint.config.mjs\`).
 - Never use \`any\`, non-null assertions (\`!\`), or suppress lint rules without documented justification.
-- Keep MCP integrations aligned with \`.mcp.json\`.
+- Keep MCP integrations aligned with \`.mcp.json\`.${blueprint.codeGraphEnabled ? "\n- **CodeGraph MCP:** Run `codegraph init` once to index the repository and prefer `codegraph_explore` for cross-file discovery; always verify changes with `npm run lint && npm run typecheck && npm test`." : ""}
 `,
       },
       {
@@ -174,7 +170,7 @@ npm run lint && npm run typecheck && npm test
 - **Source of Truth:** Read \`ARCHITECTURE.md\`, \`.gentleai/rules/architecture-boundaries.md\`, and \`.gentleai/rules/tdd-protocol.md\` before editing files.
 - **TDD Rule:** Every behavior change MUST start with a failing test verified via \`npm test\`.
 - **UI Testing:** Use Testing Library queries (\`getByRole\`, \`getByLabelText\`, \`getByText\`) over implementation details.
-- **Pre-commit Gate:** \`.husky/pre-commit\` enforces \`npm run lint\`, \`npm run typecheck\`, and \`npm test\`.
+- **Pre-commit Gate:** \`.husky/pre-commit\` enforces \`npm run lint\`, \`npm run typecheck\`, and \`npm test\`.${blueprint.codeGraphEnabled ? "\n- **CodeGraph:** Use `codegraph_explore` after running `codegraph init` for fast symbol and call-path discovery (never treat the AST graph as a substitute for `typecheck`, `lint`, or `tests`)." : ""}
 `,
       },
       {
@@ -199,10 +195,6 @@ npm run lint && npm run typecheck && npm test
       {
         path: ".mcp.json",
         content: `${JSON.stringify(mcpConfig, null, 2)}\n`,
-      },
-      {
-        path: "biome.json",
-        content: `${JSON.stringify(biomeJson, null, 2)}\n`,
       },
       {
         path: "vitest.config.ts",
@@ -234,6 +226,31 @@ afterEach(() => {
         executable: true,
         content: `#!/usr/bin/env sh
 npm run lint && npm run typecheck && npm test
+`,
+      },
+      {
+        path: ".github/workflows/ci.yml",
+        content: `name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
 `,
       },
     ],

@@ -13,6 +13,15 @@ export type ArchitecturePattern = (typeof ARCHITECTURE_PATTERNS)[number];
 export const AGENTIC_MODES = ["low-token", "strict-tdd"] as const;
 export type AgenticMode = (typeof AGENTIC_MODES)[number];
 
+export const STYLING_APPROACHES = ["tailwind", "vanilla-css"] as const;
+export type StylingApproach = (typeof STYLING_APPROACHES)[number];
+
+export const THEME_PRESETS = ["ocean", "slate", "emerald"] as const;
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
+export const FONT_PRESETS = ["editorial", "modern-sans", "system"] as const;
+export type FontPreset = (typeof FONT_PRESETS)[number];
+
 export interface Recommendation<T extends string> {
   readonly value: T;
   readonly label: string;
@@ -34,7 +43,7 @@ export interface GuardrailsProfile {
 }
 
 export interface TradeoffEntry {
-  readonly dimension: "framework" | "architecture";
+  readonly dimension: "framework" | "architecture" | "styling" | "typography";
   readonly recommended: string;
   readonly chosen: string;
   readonly summary: string;
@@ -49,6 +58,10 @@ export interface DecisionInput {
   readonly domainComplexity: DomainComplexity;
   readonly architectureOverride?: ArchitecturePattern | undefined;
   readonly agenticMode: AgenticMode;
+  readonly stylingOverride?: StylingApproach | undefined;
+  readonly themePreset?: ThemePreset | undefined;
+  readonly fontPresetOverride?: FontPreset | undefined;
+  readonly enableCodeGraph?: boolean | undefined;
 }
 
 export interface ArchitectureBlueprint {
@@ -62,11 +75,21 @@ export interface ArchitectureBlueprint {
   readonly architecture: ArchitecturePattern;
   readonly architectureOverridden: boolean;
   readonly agenticMode: AgenticMode;
+  readonly recommendedStyling: StylingApproach;
+  readonly styling: StylingApproach;
+  readonly stylingOverridden: boolean;
+  readonly themePreset: ThemePreset;
+  readonly recommendedFontPreset: FontPreset;
+  readonly fontPreset: FontPreset;
+  readonly fontPresetOverridden: boolean;
+  readonly codeGraphEnabled: boolean;
   readonly guardrails: GuardrailsProfile;
   readonly rationale: {
     readonly framework: string;
     readonly architecture: string;
     readonly agenticMode: string;
+    readonly styling: string;
+    readonly typography: string;
   };
   readonly tradeoffs: readonly TradeoffEntry[];
 }

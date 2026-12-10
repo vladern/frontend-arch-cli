@@ -5,12 +5,20 @@ import {
   type DecisionInput,
   type DomainComplexity,
   EngineValidationError,
+  type FontPreset,
   type Framework,
   type ProductNature,
+  type StylingApproach,
+  type ThemePreset,
+  defaultThemePresetFor,
   evaluateArchitectureTradeoff,
   evaluateFrameworkTradeoff,
+  evaluateStylingTradeoff,
+  evaluateTypographyTradeoff,
   recommendArchitecture,
+  recommendFontPreset,
   recommendFramework,
+  recommendStyling,
   validateProjectName,
 } from "../engine/index.js";
 
@@ -146,6 +154,17 @@ export function createClackAdapter(): PromptAdapter {
   };
 }
 
+function fontLoaderExplanationFor(framework: Framework): string {
+  switch (framework) {
+    case "nextjs":
+      return "Next.js loads web fonts via built-in next/font/google (self-hosted at build time with automatic fallback metrics for 0 CLS).";
+    case "astro":
+      return "Astro self-hosts variable fonts locally via @fontsource-variable/* (zero third-party Google Fonts requests, fast LCP, GDPR-safe).";
+    case "angular":
+      return "Angular bundles self-hosted variable fonts via @fontsource-variable/* in angular.json styles (zero third-party runtime requests).";
+  }
+}
+
 export async function collectWizardInput(
   adapter: PromptAdapter,
   initialProjectName?: string,
@@ -172,7 +191,7 @@ export async function collectWizardInput(
   }
 
   const productNature = await adapter.select<ProductNature>({
-    message: "Step 1/3 — What is the nature of your product?",
+    message: "Step 1/5 — What is the nature of your product?",
     options: [
       {
         value: "marketing",
@@ -232,7 +251,7 @@ export async function collectWizardInput(
   }
 
   const domainComplexity = await adapter.select<DomainComplexity>({
-    message: "Step 2/3 — What is your domain complexity?",
+    message: "Step 2/5 — What is your domain complexity?",
     options: [
       {
         value: "pragmatic",
@@ -277,7 +296,7 @@ export async function collectWizardInput(
         {
           value: "hexagonal",
           label: "Hexagonal Architecture (Ports & Adapters)",
-          hint: "src/domain/, src/application/, src/infrastructure/, src/ui/",
+          hint: "layout/, components/pages/<page>/<section>/{ui,domain,infrastructure}, components/shared/, shared/utils/",
         },
       ],
       initialValue: archRec.value,
@@ -294,7 +313,7 @@ export async function collectWizardInput(
   }
 
   const agenticMode = await adapter.select<AgenticMode>({
-    message: "Step 3/3 — Choose AI Agentic Mode & Quality Rigor:",
+    message: "Step 3/5 — Choose AI Agentic Mode & Quality Rigor:",
     options: [
       {
         value: "low-token",
@@ -304,12 +323,161 @@ export async function collectWizardInput(
       {
         value: "strict-tdd",
         label: "Production / Strict TDD + Agentic Guardrails",
-        hint: "Detailed rules, GentleAI layout, MCP template, Biome, Vitest + Testing Library, pre-commit",
+        hint: "Detailed rules, GentleAI layout, MCP template, ESLint 9 + boundaries, Vitest + Testing Library, pre-commit",
       },
     ],
   });
   if (agenticMode === null) {
     return null;
+  }
+
+  const chosenArchitecture = architectureOverride ?? archRec.value;
+  const stylingRec = recommendStyling(chosenArchitecture, agenticMode);
+  adapter.note(
+    `${stylingRec.rationale}\n\n${stylingRec.highlights.map((h) => `• ${h}`).join("\n")}`,
+    `Step 4/5 — Recommended Styling: ${stylingRec.label}`,
+  );
+
+  const acceptStyling = await adapter.confirm({
+    message: `Accept recommended styling (${stylingRec.label})?`,
+    initialValue: true,
+  });
+  if (acceptStyling === null) {
+    return null;
+  }
+
+  let stylingOverride: StylingApproach | undefined;
+  if (!acceptStyling) {
+    const chosenStyling = await adapter.select<StylingApproach>({
+      message: "Choose styling approach override:",
+      options: [
+        {
+          value: "tailwind",
+          label: "Tailwind CSS v4",
+          hint: "Utility-first, @theme CSS-first, ideal for MVPs and low-token AI speed",
+        },
+        {
+          value: "vanilla-css",
+          label: "Modern Vanilla CSS",
+          hint: "Zero styling deps, @layer + :root tokens + native framework scoping",
+        },
+      ],
+      initialValue: stylingRec.value,
+    });
+    if (chosenStyling === null) {
+      return null;
+    }
+    stylingOverride = chosenStyling;
+
+    const tradeoff = evaluateStylingTradeoff(stylingRec.value, chosenStyling);
+    if (tradeoff !== null) {
+      adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
+    }
+  }
+
+  let enableCodeGraph = false;
+  const themePreset = await adapter.select<ThemePreset>({
+    message: "Choose starter color theme (Light & Dark ready):",
+    options: [
+      {
+        value: "ocean",
+        label: "Ocean",
+        hint: "Crisp technical blue accent — great for SaaS & dashboards",
+      },
+      {
+        value: "slate",
+        label: "Slate",
+        hint: "Minimal monochrome neutral — great for enterprise backoffices",
+      },
+      {
+        value: "emerald",
+        label: "Emerald",
+        hint: "Fresh modern green accent — great for marketing & fintech",
+      },
+    ],
+    initialValue: defaultThemePresetFor(productNature),
+  });
+  if (themePreset === null) {
+    return null;
+  }
+
+  const chosenFramework = frameworkOverride ?? frameworkRec.value;
+  const fontRec = recommendFontPreset(productNature);
+  adapter.note(
+    [
+      "Why it matters: Web fonts shape brand hierarchy (especially on marketing sites), while naive external Google Fonts links hurt LCP, cause CLS layout shifts, and leak visitor requests.",
+      "",
+      `How ${chosenFramework} loads them: ${fontLoaderExplanationFor(chosenFramework)}`,
+      "",
+      fontRec.rationale,
+      "",
+      ...fontRec.highlights.map((h) => `• ${h}`),
+    ].join("\n"),
+    `Step 5/5 — Typography & Web Font Loading: ${fontRec.label}`,
+  );
+
+  const acceptTypography = await adapter.confirm({
+    message: `Accept recommended typography (${fontRec.label})?`,
+    initialValue: true,
+  });
+  if (acceptTypography === null) {
+    return null;
+  }
+
+  let fontPresetOverride: FontPreset | undefined;
+  if (!acceptTypography) {
+    const chosenFont = await adapter.select<FontPreset>({
+      message: "Choose typography preset override:",
+      options: [
+        {
+          value: "editorial",
+          label: "Editorial Display (Space Grotesk + Inter)",
+          hint: "Expressive marketing headings + crisp body, self-hosted",
+        },
+        {
+          value: "modern-sans",
+          label: "Modern UI Sans (Inter + JetBrains Mono)",
+          hint: "Clean SaaS UI + monospace for IDs/SKUs, self-hosted",
+        },
+        {
+          value: "system",
+          label: "System Font Stack (system-ui)",
+          hint: "Zero font downloads, zero extra deps, 0 CLS",
+        },
+      ],
+      initialValue: fontRec.value,
+    });
+    if (chosenFont === null) {
+      return null;
+    }
+    fontPresetOverride = chosenFont;
+
+    const tradeoff = evaluateTypographyTradeoff(productNature, chosenFont);
+    if (tradeoff !== null) {
+      adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
+    }
+  }
+
+  if (agenticMode === "strict-tdd") {
+    adapter.note(
+      [
+        "CodeGraph builds a local SQLite knowledge graph (Tree-sitter AST) of your codebase so AI agents can query symbols, call paths, and blast radius in one `codegraph_explore` call instead of burning tokens on repeated grep loops.",
+        "",
+        "• Best for: mid-to-large repos where AI discovery consumes heavy context tokens",
+        "• Trade-offs: AST-based (can miss dynamic DI/template edges); requires the `codegraph` CLI and running `codegraph init`",
+        "• Rule: use it as a navigation accelerator—ESLint, TypeScript, and tests remain the source of truth",
+      ].join("\n"),
+      "Optional AI Tooling: CodeGraph MCP",
+    );
+
+    const includeCodeGraph = await adapter.confirm({
+      message: "Include CodeGraph MCP in .mcp.json and .gitignore?",
+      initialValue: false,
+    });
+    if (includeCodeGraph === null) {
+      return null;
+    }
+    enableCodeGraph = includeCodeGraph;
   }
 
   const proceed = await adapter.confirm({
@@ -327,5 +495,9 @@ export async function collectWizardInput(
     domainComplexity,
     architectureOverride,
     agenticMode,
+    stylingOverride,
+    themePreset,
+    fontPresetOverride,
+    enableCodeGraph,
   };
 }

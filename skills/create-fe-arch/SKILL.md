@@ -12,7 +12,7 @@ metadata:
 Activate when the user wants to:
 - Start or scaffold a new frontend project (Astro, Next.js, or Angular).
 - Decide between Pragmatic Modular / Feature-Sliced and Hexagonal (Ports & Adapters) architecture.
-- Configure AI-augmented guardrails (Low-Token vs. Strict TDD + Biome + Vitest + GentleAI / MCP).
+- Configure AI-augmented guardrails (Low-Token vs. Strict TDD + ESLint 9 Flat Config + boundaries + Vitest + GentleAI / MCP).
 
 Do not activate for backend-only services or edits to an already-scaffolded codebase.
 
@@ -31,9 +31,13 @@ Do not activate for backend-only services or edits to an already-scaffolded code
 | Dynamic SaaS / SSR & ISR | **Next.js** | App Router, Server Components/Actions, React ecosystem |
 | Enterprise Backoffice / Complex state | **Angular** | Signals, native DI, cohesive team conventions |
 | MVP / thin-to-medium domain | **Modular** | `src/features/`, `src/shared/` — fast day-1 delivery |
-| Multiple data sources / critical invariants | **Hexagonal** | `src/domain/`, `src/application/`, `src/infrastructure/`, `src/ui/` |
+| Multiple data sources / critical invariants | **Hexagonal** | `layout/`, router, `components/pages/<page>/<section>/{ui,domain,infrastructure}`, `components/shared/`, `shared/utils/` |
 | Rapid visual prototype | **Low-Token Mode** | Compact `CLAUDE.md` / `AGENTS.md`, minimal ceremony |
-| Production / team codebase | **Strict TDD Mode** | Full `CLAUDE.md`, `.gentleai/`, `.mcp.json`, Biome, Vitest, pre-commit hooks |
+| Production / team codebase | **Strict TDD Mode** | Full `CLAUDE.md`, `.gentleai/`, `.mcp.json` (+ optional CodeGraph MCP), ESLint 9 + `boundaries`, Vitest, pre-commit hooks |
+| MVP / Low-Token UI speed | **Tailwind CSS v4** | Utility-first CSS-first setup (`@theme`), minimal AI context switching |
+| Hexagonal + Strict TDD longevity | **Modern Vanilla CSS** | Zero styling deps, `@layer` cascade, `:root` tokens, native framework scoping |
+| Starter visual theme | **Ocean / Slate / Emerald** | Curated Light & Dark semantic tokens + product-nature starter shell |
+| Typography (`marketing` / `saas` / `enterprise`) | **Editorial / Modern Sans / System** | Self-hosted fonts (`next/font/google` or `@fontsource-variable/*`) for fast LCP & 0 CLS, or zero-overhead `system-ui` for backoffices |
 
 ## Execution Steps
 

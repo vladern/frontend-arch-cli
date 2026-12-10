@@ -23,7 +23,7 @@ Build an interactive TypeScript CLI (runnable via `npx` / `pnpx`) that guides de
 
 ### Step 2 — Domain Complexity → Architecture Pattern
 - **Pragmatic Modular / Feature-Sliced:** Recommended for MVPs, medium complexity, or small teams prioritizing delivery speed without unnecessary boilerplate.
-- **Hexagonal Architecture (Ports & Adapters):** Generates explicit layers (`domain/`, `application/`, `infrastructure/`, `ui/`) with typed interfaces and dependency inversion. Recommended for multiple data sources, critical business rules, or strict framework decoupling.
+- **Hexagonal Architecture (Ports & Adapters):** Generates vertical-slice frontend folders (`layout/`, framework router, `components/pages/<page>/<section>/{ui,domain,infrastructure}` with optional `application/` on-demand, `components/shared/`, `shared/utils/`) with typed interfaces and dependency inversion. Recommended for multiple data sources, critical business rules, or strict framework decoupling.
 
 ### Step 3 — Agentic Mode & Quality Rigor → AI & Guardrails Setup
 - **Mode 1: Fast Prototype / Low-Token Mode**

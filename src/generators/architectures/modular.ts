@@ -38,7 +38,9 @@ export function err<E>(error: E): Result<never, E> {
 import type { CatalogItem } from "./model.js";
 
 const DEFAULT_ITEMS: readonly CatalogItem[] = [
-  { id: "item-1", name: "Starter Module", active: true },
+  { id: "item-1", name: "Core Module", active: true },
+  { id: "item-2", name: "Layout Shell", active: true },
+  { id: "item-3", name: "Theme Tokens", active: true },
 ];
 
 export function listActiveCatalogItems(

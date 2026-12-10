@@ -3,6 +3,7 @@ import {
   AGENTIC_MODES,
   ARCHITECTURE_PATTERNS,
   FRAMEWORKS,
+  STYLING_APPROACHES,
   createBlueprint,
 } from "../../src/engine/index.js";
 import { composeBlueprint } from "../../src/generators/index.js";
@@ -20,39 +21,42 @@ function getFile(files: readonly { path: string; content: string }[], targetPath
 }
 
 describe("Generators — Pure Virtual File Composer", () => {
-  it("generates unique, sorted, non-empty files for all 12 framework x architecture x mode combinations", () => {
+  it("generates unique, sorted, non-empty files for all 24 framework x architecture x mode x styling combinations", () => {
     let combinations = 0;
 
     for (const framework of FRAMEWORKS) {
       for (const architecture of ARCHITECTURE_PATTERNS) {
         for (const agenticMode of AGENTIC_MODES) {
-          const blueprint = createBlueprint({
-            projectName: `demo-${framework}-${architecture}-${agenticMode}`,
-            productNature: "saas",
-            frameworkOverride: framework,
-            domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
-            agenticMode,
-          });
+          for (const styling of STYLING_APPROACHES) {
+            const blueprint = createBlueprint({
+              projectName: `demo-${framework}-${architecture}-${agenticMode}-${styling}`,
+              productNature: "saas",
+              frameworkOverride: framework,
+              domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
+              agenticMode,
+              stylingOverride: styling,
+            });
 
-          const plan = composeBlueprint(blueprint);
-          const paths = filePaths(plan.files);
+            const plan = composeBlueprint(blueprint);
+            const paths = filePaths(plan.files);
 
-          expect(paths.length).toBeGreaterThan(8);
-          expect(new Set(paths).size).toBe(paths.length);
-          expect([...paths].sort()).toEqual(paths);
+            expect(paths.length).toBeGreaterThan(8);
+            expect(new Set(paths).size).toBe(paths.length);
+            expect([...paths].sort()).toEqual(paths);
 
-          for (const file of plan.files) {
-            expect(file.path.startsWith("/")).toBe(false);
-            expect(file.path.includes("..")).toBe(false);
-            expect(file.content.trim().length).toBeGreaterThan(0);
+            for (const file of plan.files) {
+              expect(file.path.startsWith("/")).toBe(false);
+              expect(file.path.includes("..")).toBe(false);
+              expect(file.content.trim().length).toBeGreaterThan(0);
+            }
+
+            combinations += 1;
           }
-
-          combinations += 1;
         }
       }
     }
 
-    expect(combinations).toBe(12);
+    expect(combinations).toBe(24);
   });
 
   it("generates framework-specific entrypoints for Astro, Next.js, and Angular", () => {
@@ -83,6 +87,12 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(filePaths(nextPlan.files)).toEqual(
       expect.arrayContaining(["next.config.ts", "src/app/layout.tsx", "src/app/page.tsx"]),
     );
+    const nextTsConfig = JSON.parse(getFile(nextPlan.files, "tsconfig.json")) as {
+      compilerOptions: { jsx?: string; lib?: string[]; plugins?: Array<{ name: string }> };
+    };
+    expect(nextTsConfig.compilerOptions.jsx).toBe("preserve");
+    expect(nextTsConfig.compilerOptions.lib).toContain("DOM");
+    expect(nextTsConfig.compilerOptions.plugins).toEqual([{ name: "next" }]);
 
     const angularPlan = composeBlueprint(
       createBlueprint({
@@ -100,6 +110,10 @@ describe("Generators — Pure Virtual File Composer", () => {
         "src/app/app.config.ts",
       ]),
     );
+    const angularTsConfig = JSON.parse(getFile(angularPlan.files, "tsconfig.json")) as {
+      compilerOptions: { experimentalDecorators?: boolean };
+    };
+    expect(angularTsConfig.compilerOptions.experimentalDecorators).toBe(true);
   });
 
   it("generates Pragmatic Modular folders without Hexagonal boilerplate", () => {
@@ -122,9 +136,12 @@ describe("Generators — Pure Virtual File Composer", () => {
     );
     expect(paths.some((p) => p.startsWith("src/domain/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/infrastructure/"))).toBe(false);
+    expect(paths.some((p) => p.includes("/domain/"))).toBe(false);
+    expect(paths.some((p) => p.includes("/infrastructure/"))).toBe(false);
+    expect(paths.some((p) => p.startsWith("src/components/pages/"))).toBe(false);
   });
 
-  it("generates explicit Hexagonal layers (domain, application, infrastructure, ui) with ports & adapters", () => {
+  it("generates vertical-slice Hexagonal folders (layout, components/pages/<page>/<section>, components/shared, shared/utils) with ports & adapters", () => {
     const plan = composeBlueprint(
       createBlueprint({
         projectName: "hex-app",
@@ -137,18 +154,35 @@ describe("Generators — Pure Virtual File Composer", () => {
 
     expect(paths).toEqual(
       expect.arrayContaining([
-        "src/domain/entities/item.ts",
-        "src/domain/ports/item-repository.port.ts",
-        "src/application/use-cases/list-items.use-case.ts",
-        "src/infrastructure/adapters/in-memory-item.repository.ts",
-        "src/ui/presenters/items.presenter.ts",
-        "src/ui/composition-root.ts",
+        "src/layout/shell.ts",
+        "src/components/pages/home/items-overview/domain/entities/item.ts",
+        "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
+        "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
+        "src/components/pages/home/items-overview/ui/items-overview.presenter.ts",
+        "src/components/pages/home/items-overview/ui/composition-root.ts",
+        "src/components/shared/item-card/item-card.model.ts",
+        "src/shared/utils/format-label.ts",
       ]),
     );
+    expect(paths.some((p) => p.startsWith("src/domain/"))).toBe(false);
+    expect(paths.some((p) => p.startsWith("src/infrastructure/"))).toBe(false);
+    expect(paths.some((p) => p.startsWith("src/ui/"))).toBe(false);
+    expect(paths.some((p) => p.startsWith("src/application/"))).toBe(false);
+    expect(paths.some((p) => p.includes("/application/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/features/"))).toBe(false);
 
-    const useCase = getFile(plan.files, "src/application/use-cases/list-items.use-case.ts");
-    expect(useCase).toContain("ItemRepositoryPort");
+    const compositionRoot = getFile(
+      plan.files,
+      "src/components/pages/home/items-overview/ui/composition-root.ts",
+    );
+    expect(compositionRoot).toContain("ItemRepositoryPort");
+    expect(compositionRoot).toContain("application/");
+
+    const boundaryRules = getFile(plan.files, ".gentleai/rules/architecture-boundaries.md");
+    expect(boundaryRules).toContain("components/pages/<page>/<section>/");
+    expect(boundaryRules).toContain("components/shared/");
+    expect(boundaryRules).toContain("shared/utils/");
+    expect(boundaryRules).toContain("OPTIONAL");
   });
 
   it("generates compact low-token docs and skips heavy guardrails in low-token mode", () => {
@@ -162,7 +196,8 @@ describe("Generators — Pure Virtual File Composer", () => {
     );
     const paths = filePaths(plan.files);
 
-    expect(paths).toEqual(expect.arrayContaining(["CLAUDE.md", "AGENTS.md", "biome.json"]));
+    expect(paths).toEqual(expect.arrayContaining(["CLAUDE.md", "AGENTS.md", "eslint.config.mjs"]));
+    expect(paths).not.toContain("biome.json");
     expect(paths).not.toContain(".mcp.json");
     expect(paths).not.toContain(".gentleai/config.json");
     expect(paths).not.toContain(".husky/pre-commit");
@@ -193,13 +228,15 @@ describe("Generators — Pure Virtual File Composer", () => {
         ".gentleai/rules/architecture-boundaries.md",
         ".gentleai/rules/tdd-protocol.md",
         ".mcp.json",
-        "biome.json",
+        "eslint.config.mjs",
         "vitest.config.ts",
         "tests/setup.ts",
-        "tests/application/list-items.use-case.test.ts",
+        "tests/pages/home/items-overview.test.ts",
         ".husky/pre-commit",
       ]),
     );
+    expect(paths).not.toContain("biome.json");
+    expect(paths).not.toContain("tests/application/list-items.use-case.test.ts");
 
     const claudeMd = getFile(plan.files, "CLAUDE.md");
     expect(claudeMd.toLowerCase()).toContain("tdd");
@@ -211,7 +248,140 @@ describe("Generators — Pure Virtual File Composer", () => {
     };
     expect(pkg.devDependencies.vitest).toBeDefined();
     expect(pkg.devDependencies["@testing-library/dom"]).toBeDefined();
+    expect(pkg.devDependencies.eslint).toBeDefined();
+    expect(pkg.devDependencies["eslint-plugin-boundaries"]).toBeDefined();
     expect(pkg.scripts.test).toBeDefined();
+    expect(pkg.scripts.lint).toBe("eslint .");
+  });
+
+  it("configures framework-native ESLint 9 flat config for Astro, Next.js, and Angular", () => {
+    const astroPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-lint",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const astroPkg = JSON.parse(getFile(astroPlan.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(astroPkg.devDependencies["eslint-plugin-astro"]).toBeDefined();
+    const astroEslint = getFile(astroPlan.files, "eslint.config.mjs");
+    expect(astroEslint).toContain("eslint-plugin-astro");
+
+    const nextPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "next-lint",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const nextPkg = JSON.parse(getFile(nextPlan.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(nextPkg.devDependencies["@next/eslint-plugin-next"]).toBeDefined();
+    const nextEslint = getFile(nextPlan.files, "eslint.config.mjs");
+    expect(nextEslint).toContain("flatConfig.coreWebVitals");
+
+    const angularPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "angular-lint",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const angularPkg = JSON.parse(getFile(angularPlan.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(angularPkg.devDependencies["angular-eslint"]).toBeDefined();
+    const angularEslint = getFile(angularPlan.files, "eslint.config.mjs");
+    expect(angularEslint).toContain("angular.configs.tsRecommended");
+    expect(angularEslint).toContain("angular.processInlineTemplates");
+    expect(angularEslint).toContain("angular.configs.templateRecommended");
+  });
+
+  it("enforces architecture-specific eslint-plugin-boundaries and strict linter rules", () => {
+    const hexStrictPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "hex-strict",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const hexEslint = getFile(hexStrictPlan.files, "eslint.config.mjs");
+    expect(hexEslint).toContain("section-domain");
+    expect(hexEslint).toContain("section-infrastructure");
+    expect(hexEslint).toContain("section-composition-root");
+    expect(hexEslint).toContain("section-ui");
+    expect(hexEslint).toContain("shared-component");
+    expect(hexEslint).toContain("shared-utils");
+    expect(hexEslint).toContain('default: "disallow"');
+    expect(hexEslint).toContain("{{ from.element.captured.page }}");
+    expect(hexEslint).toContain("{{ from.element.captured.section }}");
+    expect(hexEslint).toContain("no-restricted-imports");
+    expect(hexEslint).toContain("@typescript-eslint/no-explicit-any");
+    expect(hexEslint).toContain("@typescript-eslint/consistent-type-imports");
+    expect(hexEslint).toContain("@typescript-eslint/no-non-null-assertion");
+
+    const modularLowTokenPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "mod-lean",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const modularEslint = getFile(modularLowTokenPlan.files, "eslint.config.mjs");
+    expect(modularEslint).toContain("feature-barrel");
+    expect(modularEslint).toContain("feature-internal");
+    expect(modularEslint).toContain("shared");
+    expect(modularEslint).toContain('default: "disallow"');
+    expect(modularEslint).not.toContain("section-domain");
+    expect(modularEslint).not.toContain("@typescript-eslint/no-explicit-any");
+  });
+
+  it("wires Angular InjectionToken and Provider factory in composition-root.ts without leaking framework into domain ports", () => {
+    const angularPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "angular-hex",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const angularRoot = getFile(
+      angularPlan.files,
+      "src/components/pages/home/items-overview/ui/composition-root.ts",
+    );
+    expect(angularRoot).toContain("InjectionToken<ItemRepositoryPort>");
+    expect(angularRoot).toContain("ITEM_REPOSITORY");
+    expect(angularRoot).toContain("provideItemsOverview");
+    expect(angularRoot).toContain("Provider[]");
+    expect(angularRoot).toContain("createItemsOverviewContainer");
+
+    const angularPort = getFile(
+      angularPlan.files,
+      "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
+    );
+    expect(angularPort).not.toContain("@angular/core");
+
+    const nextPlan = composeBlueprint(
+      createBlueprint({
+        projectName: "next-hex",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const nextRoot = getFile(
+      nextPlan.files,
+      "src/components/pages/home/items-overview/ui/composition-root.ts",
+    );
+    expect(nextRoot).not.toContain("@angular/core");
   });
 
   it("documents override trade-offs inside ARCHITECTURE.md when recommendations are overridden", () => {
@@ -231,5 +401,562 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(archDoc).toContain("astro");
     expect(archDoc).toContain("angular");
     expect(archDoc).toContain("hexagonal");
+  });
+
+  it("adds CodeGraph MCP config, .codegraph/ gitignore, and docs only when enableCodeGraph is true in strict-tdd mode", () => {
+    const withCodeGraph = composeBlueprint(
+      createBlueprint({
+        projectName: "with-codegraph",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+        enableCodeGraph: true,
+      }),
+    );
+
+    const mcpWithCg = JSON.parse(getFile(withCodeGraph.files, ".mcp.json")) as {
+      mcpServers: Record<string, { command: string; args: string[] }>;
+    };
+    expect(mcpWithCg.mcpServers.codegraph).toEqual({
+      command: "codegraph",
+      args: ["serve", "--mcp"],
+    });
+    expect(getFile(withCodeGraph.files, ".gitignore")).toContain(".codegraph/");
+    expect(getFile(withCodeGraph.files, "CLAUDE.md")).toContain("codegraph init");
+    expect(getFile(withCodeGraph.files, "CLAUDE.md")).toContain("codegraph_explore");
+    expect(getFile(withCodeGraph.files, "AGENTS.md")).toContain("codegraph init");
+    expect(getFile(withCodeGraph.files, "AGENTS.md")).toContain("codegraph_explore");
+    expect(getFile(withCodeGraph.files, "ARCHITECTURE.md")).toContain("CodeGraph");
+
+    const withoutCodeGraph = composeBlueprint(
+      createBlueprint({
+        projectName: "without-codegraph",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const mcpWithoutCg = JSON.parse(getFile(withoutCodeGraph.files, ".mcp.json")) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(mcpWithoutCg.mcpServers.codegraph).toBeUndefined();
+    expect(getFile(withoutCodeGraph.files, ".gitignore")).not.toContain(".codegraph/");
+  });
+
+  it("wires every scaffolded slice end-to-end in Astro, Next.js, and Angular for both Modular and Hexagonal", () => {
+    const astroMod = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-mod",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(astroMod.files, "src/pages/index.astro")).toContain(
+      'from "../features/catalog/index.js"',
+    );
+    expect(getFile(astroMod.files, "src/pages/index.astro")).toContain("listActiveCatalogItems");
+    expect(getFile(astroMod.files, "eslint.config.mjs")).toContain("src/layouts/**");
+
+    const nextMod = composeBlueprint(
+      createBlueprint({
+        projectName: "next-mod",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(nextMod.files, "src/app/page.tsx")).toContain(
+      'from "../features/catalog/index.js"',
+    );
+    expect(getFile(nextMod.files, "src/app/page.tsx")).toContain("listActiveCatalogItems");
+
+    const angularMod = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-mod",
+        productNature: "enterprise",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
+      'from "../features/catalog/index.js"',
+    );
+    expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
+      "listActiveCatalogItems",
+    );
+
+    const astroHex = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-hex",
+        productNature: "marketing",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const astroHexPage = getFile(astroHex.files, "src/pages/index.astro");
+    expect(astroHexPage).toContain("createLayoutShell");
+    expect(astroHexPage).toContain("createItemsOverviewContainer");
+    expect(astroHexPage).toContain("presentItemsOverview");
+    expect(astroHexPage).toContain("ItemCard");
+    expect(filePaths(astroHex.files)).toContain("src/components/shared/item-card/ItemCard.astro");
+    expect(getFile(astroHex.files, "eslint.config.mjs")).toContain("src/layouts/**");
+
+    const nextHex = composeBlueprint(
+      createBlueprint({
+        projectName: "next-hex",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const nextHexPage = getFile(nextHex.files, "src/app/page.tsx");
+    expect(nextHexPage).toContain("createLayoutShell");
+    expect(nextHexPage).toContain("createItemsOverviewContainer");
+    expect(nextHexPage).toContain("presentItemsOverview");
+    expect(nextHexPage).toContain("ItemCard");
+    expect(filePaths(nextHex.files)).toContain("src/components/shared/item-card/item-card.tsx");
+
+    const angularHex = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-hex",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const angularHexComponent = getFile(angularHex.files, "src/app/app.component.ts");
+    expect(angularHexComponent).toContain("createLayoutShell");
+    expect(angularHexComponent).toContain("ITEM_REPOSITORY");
+    expect(angularHexComponent).toContain("provideItemsOverview");
+    expect(angularHexComponent).toContain("presentItemsOverview");
+    expect(angularHexComponent).toContain("ItemCardComponent");
+    expect(angularHexComponent).toContain("inject(ITEM_REPOSITORY)");
+    expect(angularHexComponent).not.toContain("infrastructure/");
+    expect(filePaths(angularHex.files)).toContain(
+      "src/components/shared/item-card/item-card.component.ts",
+    );
+  });
+
+  it("generates connected Tailwind CSS v4 or Modern Vanilla CSS setups per framework", () => {
+    const nextTailwind = composeBlueprint(
+      createBlueprint({
+        projectName: "next-tw",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const nextTwPkg = JSON.parse(getFile(nextTailwind.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(nextTwPkg.devDependencies.tailwindcss).toBeDefined();
+    expect(nextTwPkg.devDependencies["@tailwindcss/postcss"]).toBeDefined();
+    expect(getFile(nextTailwind.files, "postcss.config.mjs")).toContain("@tailwindcss/postcss");
+    expect(getFile(nextTailwind.files, "src/app/globals.css")).toContain('@import "tailwindcss"');
+    expect(getFile(nextTailwind.files, "src/app/layout.tsx")).toContain("./globals.css");
+
+    const astroTailwind = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-tw",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const astroTwPkg = JSON.parse(getFile(astroTailwind.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(astroTwPkg.devDependencies["@tailwindcss/vite"]).toBeDefined();
+    expect(getFile(astroTailwind.files, "astro.config.mjs")).toContain("@tailwindcss/vite");
+    expect(getFile(astroTailwind.files, "src/styles/global.css")).toContain(
+      '@import "tailwindcss"',
+    );
+    expect(getFile(astroTailwind.files, "src/layouts/BaseLayout.astro")).toContain(
+      "../styles/global.css",
+    );
+
+    const angularTailwind = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-tw",
+        productNature: "enterprise",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    const angularTwPkg = JSON.parse(getFile(angularTailwind.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(angularTwPkg.devDependencies["@tailwindcss/postcss"]).toBeDefined();
+    expect(getFile(angularTailwind.files, ".postcssrc.json")).toContain("@tailwindcss/postcss");
+    expect(getFile(angularTailwind.files, "src/styles.css")).toContain('@import "tailwindcss"');
+    expect(getFile(angularTailwind.files, "angular.json")).toContain("src/styles.css");
+
+    const nextVanilla = composeBlueprint(
+      createBlueprint({
+        projectName: "next-css",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const nextVanillaPkg = JSON.parse(getFile(nextVanilla.files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(nextVanillaPkg.devDependencies.tailwindcss).toBeUndefined();
+    expect(filePaths(nextVanilla.files)).not.toContain("postcss.config.mjs");
+    const vanillaCss = getFile(nextVanilla.files, "src/app/globals.css");
+    expect(vanillaCss).toContain("@layer reset, theme, base, components, utilities;");
+    expect(vanillaCss).toContain(":root");
+    expect(vanillaCss).toContain("max-inline-size");
+    expect(vanillaCss).not.toMatch(/^\*\s*\{/m);
+    expect(getFile(nextVanilla.files, "src/app/layout.tsx")).toContain("./globals.css");
+  });
+
+  it("generates domain-authentic starter shells (marketing, storefront saas, enterprise backoffice) with honest placeholder copy", () => {
+    const marketing = composeBlueprint(
+      createBlueprint({
+        projectName: "brand-starter",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const marketingAstro = getFile(marketing.files, "src/pages/index.astro");
+    expect(marketingAstro).toContain("fe-navbar");
+    expect(marketingAstro).toContain("fe-hero");
+    expect(marketingAstro).toContain("fe-footer");
+    expect(marketingAstro).not.toContain("SOC2");
+
+    const saas = composeBlueprint(
+      createBlueprint({
+        projectName: "store-starter",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const saasNext = getFile(saas.files, "src/app/page.tsx");
+    expect(saasNext).toContain("fe-store-header");
+    expect(saasNext).toContain("Cart");
+    expect(saasNext).toContain("fe-filter-bar");
+    expect(saasNext).toContain("fe-footer");
+
+    const enterprise = composeBlueprint(
+      createBlueprint({
+        projectName: "erp-starter",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const erpAngular = getFile(enterprise.files, "src/app/app.component.ts");
+    expect(erpAngular).toContain("fe-sidebar");
+    expect(erpAngular).toContain("fe-user-profile");
+    expect(erpAngular).toContain("Workspace Admin");
+    expect(erpAngular).toContain("fe-table");
+  });
+
+  it("ships Light/Dark mode support, anti-FOUC bootstrap, theme toggle, and curated preset tokens", () => {
+    const nextTailwind = composeBlueprint(
+      createBlueprint({
+        projectName: "next-ocean",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+        stylingOverride: "tailwind",
+        themePreset: "ocean",
+      }),
+    );
+    expect(getFile(nextTailwind.files, "src/app/layout.tsx")).toContain(
+      '<meta name="color-scheme" content="light dark"',
+    );
+    expect(getFile(nextTailwind.files, "src/app/layout.tsx")).toContain("localStorage.getItem");
+    expect(getFile(nextTailwind.files, "src/app/theme-toggle.tsx")).toContain('"use client"');
+    const nextCss = getFile(nextTailwind.files, "src/app/globals.css");
+    expect(nextCss).toContain("@custom-variant dark");
+    expect(nextCss).toContain("@theme");
+    expect(nextCss).toContain("color-scheme: light dark");
+    expect(nextCss).toContain('[data-theme="dark"]');
+    expect(nextCss).toContain("light-dark(");
+    expect(nextCss).toContain("#2563eb");
+
+    const astroEmerald = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-emerald",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+        stylingOverride: "vanilla-css",
+        themePreset: "emerald",
+      }),
+    );
+    const astroLayout = getFile(astroEmerald.files, "src/layouts/BaseLayout.astro");
+    expect(astroLayout).toContain('<meta name="color-scheme" content="light dark"');
+    expect(astroLayout).toContain("localStorage.getItem");
+    expect(astroLayout).toContain("data-theme-toggle");
+    expect(getFile(astroEmerald.files, "src/styles/global.css")).toContain("#059669");
+
+    const angularSlate = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-slate",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+        stylingOverride: "vanilla-css",
+        themePreset: "slate",
+      }),
+    );
+    expect(getFile(angularSlate.files, "src/index.html")).toContain(
+      '<meta name="color-scheme" content="light dark"',
+    );
+    expect(getFile(angularSlate.files, "src/index.html")).toContain("localStorage.getItem");
+    expect(getFile(angularSlate.files, "src/app/app.component.ts")).toContain("toggleTheme()");
+    expect(getFile(angularSlate.files, "src/styles.css")).toContain("#0f172a");
+  });
+
+  it("wires framework-native self-hosted fonts and accessible typography tokens", () => {
+    const nextEditorial = composeBlueprint(
+      createBlueprint({
+        projectName: "next-editorial",
+        productNature: "marketing",
+        frameworkOverride: "nextjs",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+        stylingOverride: "tailwind",
+        fontPresetOverride: "editorial",
+      }),
+    );
+    const nextEditorialLayout = getFile(nextEditorial.files, "src/app/layout.tsx");
+    expect(nextEditorialLayout).toContain("Space_Grotesk");
+    expect(nextEditorialLayout).toContain("Inter");
+    expect(nextEditorialLayout).toContain("--next-font-display");
+    expect(nextEditorialLayout).toContain("--next-font-sans");
+    const nextEditorialPkg = JSON.parse(getFile(nextEditorial.files, "package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(nextEditorialPkg.dependencies["@fontsource-variable/space-grotesk"]).toBeUndefined();
+    const nextEditorialCss = getFile(nextEditorial.files, "src/app/globals.css");
+    expect(nextEditorialCss).toContain("@theme inline");
+    expect(nextEditorialCss).toContain("--font-display");
+    expect(nextEditorialCss).toContain("text-wrap: balance");
+    expect(nextEditorialCss).toContain("text-wrap: pretty");
+    expect(nextEditorialCss).toContain("clamp(2rem, 1rem + 3vw, 3.25rem)");
+
+    const nextModern = composeBlueprint(
+      createBlueprint({
+        projectName: "next-modern",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    expect(getFile(nextModern.files, "src/app/layout.tsx")).toContain("JetBrains_Mono");
+    expect(getFile(nextModern.files, "src/app/layout.tsx")).toContain("--next-font-mono");
+
+    const nextSystem = composeBlueprint(
+      createBlueprint({
+        projectName: "next-system",
+        productNature: "enterprise",
+        frameworkOverride: "nextjs",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    expect(getFile(nextSystem.files, "src/app/layout.tsx")).not.toContain("next/font/google");
+
+    const astroEditorial = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-editorial",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+        stylingOverride: "vanilla-css",
+      }),
+    );
+    const astroPkg = JSON.parse(getFile(astroEditorial.files, "package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(astroPkg.dependencies["@fontsource-variable/space-grotesk"]).toBeDefined();
+    expect(astroPkg.dependencies["@fontsource-variable/inter"]).toBeDefined();
+    const astroLayoutSrc = getFile(astroEditorial.files, "src/layouts/BaseLayout.astro");
+    expect(astroLayoutSrc).toContain('import "@fontsource-variable/space-grotesk";');
+    expect(astroLayoutSrc).toContain('import "@fontsource-variable/inter";');
+    const astroCss = getFile(astroEditorial.files, "src/styles/global.css");
+    expect(astroCss).toContain('"Space Grotesk Variable"');
+    expect(astroCss).toContain('"Inter Variable"');
+
+    const angularModern = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-modern",
+        productNature: "saas",
+        frameworkOverride: "angular",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+        fontPresetOverride: "modern-sans",
+      }),
+    );
+    const angularModernPkg = JSON.parse(getFile(angularModern.files, "package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(angularModernPkg.dependencies["@fontsource-variable/inter"]).toBeDefined();
+    expect(angularModernPkg.dependencies["@fontsource-variable/jetbrains-mono"]).toBeDefined();
+    const angularJson = JSON.parse(getFile(angularModern.files, "angular.json")) as {
+      projects: Record<string, { architect: { build: { options: { styles: string[] } } } }>;
+    };
+    expect(angularJson.projects["ng-modern"]?.architect.build.options.styles).toEqual([
+      "node_modules/@fontsource-variable/inter/index.css",
+      "node_modules/@fontsource-variable/jetbrains-mono/index.css",
+      "src/styles.css",
+    ]);
+
+    const angularSystem = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-system",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const angularSystemPkg = JSON.parse(getFile(angularSystem.files, "package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(angularSystemPkg.dependencies["@fontsource-variable/inter"]).toBeUndefined();
+    const angularSystemJson = JSON.parse(getFile(angularSystem.files, "angular.json")) as {
+      projects: Record<string, { architect: { build: { options: { styles: string[] } } } }>;
+    };
+    expect(angularSystemJson.projects["ng-system"]?.architect.build.options.styles).toEqual([
+      "src/styles.css",
+    ]);
+  });
+
+  it("includes Prettier + eslint-config-prettier, .editorconfig, .env.example, and strict-tdd CI workflow", () => {
+    const astroStrict = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-pro",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+
+    expect(filePaths(astroStrict.files)).toEqual(
+      expect.arrayContaining([
+        ".editorconfig",
+        ".prettierrc.json",
+        ".prettierignore",
+        ".env.example",
+        ".github/workflows/ci.yml",
+      ]),
+    );
+    expect(getFile(astroStrict.files, ".gitignore")).toContain("!.env.example");
+    expect(getFile(astroStrict.files, ".env.example")).toContain("PUBLIC_APP_URL=");
+    expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain("npm run typecheck");
+    expect(getFile(astroStrict.files, ".github/workflows/ci.yml")).toContain("npm test");
+
+    const astroPkg = JSON.parse(getFile(astroStrict.files, "package.json")) as {
+      scripts: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(astroPkg.scripts.format).toBe("prettier --write .");
+    expect(astroPkg.scripts["format:check"]).toBe("prettier --check .");
+    expect(astroPkg.devDependencies.prettier).toBeDefined();
+    expect(astroPkg.devDependencies["eslint-config-prettier"]).toBeDefined();
+    expect(astroPkg.devDependencies["prettier-plugin-astro"]).toBeDefined();
+    expect(getFile(astroStrict.files, ".prettierrc.json")).toContain("prettier-plugin-astro");
+    const astroEslint = getFile(astroStrict.files, "eslint.config.mjs");
+    expect(astroEslint).toContain('import eslintConfigPrettier from "eslint-config-prettier/flat"');
+    expect(astroEslint.trimEnd().endsWith("eslintConfigPrettier,\n);")).toBe(true);
+
+    const nextLowToken = composeBlueprint(
+      createBlueprint({
+        projectName: "next-lean",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    expect(filePaths(nextLowToken.files)).not.toContain(".github/workflows/ci.yml");
+    expect(getFile(nextLowToken.files, ".env.example")).toContain("NEXT_PUBLIC_APP_URL=");
+
+    const angularStrict = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-pro",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(angularStrict.files, ".env.example")).toContain("APP_ENV=");
+  });
+
+  it("includes technical SEO hygiene, 404/error routes, and base accessibility CSS across all frameworks", () => {
+    const astroMarketing = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-seo",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(astroMarketing.files, "public/favicon.svg")).toContain("<svg");
+    expect(getFile(astroMarketing.files, "public/robots.txt")).toContain("Allow: /");
+    expect(getFile(astroMarketing.files, "src/layouts/BaseLayout.astro")).toContain(
+      '<meta name="description"',
+    );
+    expect(getFile(astroMarketing.files, "src/layouts/BaseLayout.astro")).toContain(
+      'href="/favicon.svg"',
+    );
+    expect(getFile(astroMarketing.files, "src/layouts/BaseLayout.astro")).toContain(
+      'href="#main-content"',
+    );
+    expect(getFile(astroMarketing.files, "src/pages/index.astro")).toContain('id="main-content"');
+    expect(getFile(astroMarketing.files, "src/pages/404.astro")).toContain('id="main-content"');
+
+    const nextSaas = composeBlueprint(
+      createBlueprint({
+        projectName: "next-seo",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(nextSaas.files, "public/robots.txt")).toContain("Allow: /");
+    expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('icon: "/favicon.svg"');
+    expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('href="#main-content"');
+    expect(getFile(nextSaas.files, "src/app/page.tsx")).toContain('id="main-content"');
+    expect(getFile(nextSaas.files, "src/app/not-found.tsx")).toContain('id="main-content"');
+    expect(getFile(nextSaas.files, "src/app/error.tsx")).toContain('"use client"');
+    const nextCss = getFile(nextSaas.files, "src/app/globals.css");
+    expect(nextCss).toContain(":focus-visible");
+    expect(nextCss).toContain("prefers-reduced-motion: reduce");
+    expect(nextCss).toContain(".fe-skip-link");
+
+    const angularEnterprise = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-enterprise",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(angularEnterprise.files, "public/robots.txt")).toContain("Disallow: /");
+    expect(getFile(angularEnterprise.files, "src/index.html")).toContain(
+      '<meta name="description"',
+    );
+    expect(getFile(angularEnterprise.files, "src/index.html")).toContain('href="/favicon.svg"');
+    expect(getFile(angularEnterprise.files, "src/app/app.component.ts")).toContain(
+      'href="#main-content"',
+    );
+    expect(getFile(angularEnterprise.files, "src/app/app.component.ts")).toContain(
+      'id="main-content"',
+    );
+    expect(getFile(angularEnterprise.files, "src/app/not-found.component.ts")).toContain(
+      "app-not-found",
+    );
+    expect(getFile(angularEnterprise.files, "src/app/app.config.ts")).toContain(
+      "NotFoundComponent",
+    );
+    expect(getFile(angularEnterprise.files, "angular.json")).toContain('"input": "public"');
   });
 });

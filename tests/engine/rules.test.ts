@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   AGENTIC_MODES,
   DOMAIN_COMPLEXITIES,
+  FONT_PRESETS,
   PRODUCT_NATURES,
+  defaultThemePresetFor,
   recommendArchitecture,
+  recommendFontPreset,
   recommendFramework,
+  recommendStyling,
   resolveGuardrails,
 } from "../../src/engine/index.js";
 
@@ -104,6 +108,62 @@ describe("Decision Engine — Rules", () => {
         const guardrails = resolveGuardrails(mode);
         expect(guardrails.mode).toBe(mode);
         expect(guardrails.summary.length).toBeGreaterThan(10);
+      }
+    });
+  });
+
+  describe("Step 4: Architecture + Agentic Mode -> Styling Approach", () => {
+    it("recommends Modern Vanilla CSS for Hexagonal + Strict TDD", () => {
+      const rec = recommendStyling("hexagonal", "strict-tdd");
+      expect(rec.value).toBe("vanilla-css");
+      expect(rec.label).toContain("Vanilla CSS");
+      expect(rec.rationale.toLowerCase()).toContain("zero");
+    });
+
+    it("recommends Tailwind CSS v4 for Modular or Low-Token workflows", () => {
+      expect(recommendStyling("modular", "low-token").value).toBe("tailwind");
+      expect(recommendStyling("modular", "strict-tdd").value).toBe("tailwind");
+      expect(recommendStyling("hexagonal", "low-token").value).toBe("tailwind");
+    });
+  });
+
+  describe("Theme Preset Defaults", () => {
+    it("maps each product nature to an appropriate default theme preset", () => {
+      expect(defaultThemePresetFor("marketing")).toBe("emerald");
+      expect(defaultThemePresetFor("saas")).toBe("ocean");
+      expect(defaultThemePresetFor("enterprise")).toBe("slate");
+    });
+  });
+
+  describe("Step 5: Product Nature -> Font Preset & Loading Strategy", () => {
+    it("recommends Editorial Display self-hosted fonts for marketing", () => {
+      const rec = recommendFontPreset("marketing");
+      expect(rec.value).toBe("editorial");
+      expect(rec.label).toContain("Space Grotesk");
+      expect(rec.rationale.toLowerCase()).toContain("cls");
+      expect(rec.highlights.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("recommends Modern UI Sans for dynamic SaaS apps", () => {
+      const rec = recommendFontPreset("saas");
+      expect(rec.value).toBe("modern-sans");
+      expect(rec.label).toContain("Inter");
+      expect(rec.label).toContain("JetBrains Mono");
+    });
+
+    it("recommends System Font Stack for enterprise backoffices", () => {
+      const rec = recommendFontPreset("enterprise");
+      expect(rec.value).toBe("system");
+      expect(rec.label).toContain("System");
+      expect(rec.rationale.toLowerCase()).toContain("system-ui");
+    });
+
+    it("covers every declared product nature and font preset", () => {
+      expect(FONT_PRESETS).toEqual(["editorial", "modern-sans", "system"]);
+      for (const productNature of PRODUCT_NATURES) {
+        const rec = recommendFontPreset(productNature);
+        expect(FONT_PRESETS).toContain(rec.value);
+        expect(rec.rationale.length).toBeGreaterThan(20);
       }
     });
   });

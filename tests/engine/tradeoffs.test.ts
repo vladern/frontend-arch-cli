@@ -4,6 +4,9 @@ import {
   PRODUCT_NATURES,
   evaluateArchitectureTradeoff,
   evaluateFrameworkTradeoff,
+  evaluateStylingTradeoff,
+  evaluateTypographyTradeoff,
+  recommendFontPreset,
   recommendFramework,
 } from "../../src/engine/index.js";
 
@@ -69,6 +72,54 @@ describe("Decision Engine — Trade-offs & Overrides", () => {
       expect(tradeoff?.summary.toLowerCase()).toMatch(/coupling|boundary|decoupl/);
       expect(tradeoff?.risks.length).toBeGreaterThanOrEqual(1);
       expect(tradeoff?.mitigations.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe("Styling overrides", () => {
+    it("returns null when chosen styling matches recommendation", () => {
+      expect(evaluateStylingTradeoff("tailwind", "tailwind")).toBeNull();
+      expect(evaluateStylingTradeoff("vanilla-css", "vanilla-css")).toBeNull();
+    });
+
+    it("logs a styling trade-off when overriding Tailwind with Vanilla CSS or vice versa", () => {
+      const toVanilla = evaluateStylingTradeoff("tailwind", "vanilla-css");
+      expect(toVanilla).not.toBeNull();
+      expect(toVanilla?.dimension).toBe("styling");
+      expect(toVanilla?.recommended).toBe("tailwind");
+      expect(toVanilla?.chosen).toBe("vanilla-css");
+      expect(toVanilla?.risks.length).toBeGreaterThanOrEqual(1);
+
+      const toTailwind = evaluateStylingTradeoff("vanilla-css", "tailwind");
+      expect(toTailwind).not.toBeNull();
+      expect(toTailwind?.dimension).toBe("styling");
+      expect(toTailwind?.recommended).toBe("vanilla-css");
+      expect(toTailwind?.chosen).toBe("tailwind");
+      expect(toTailwind?.risks.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe("Typography overrides", () => {
+    it("returns null when chosen font preset matches recommendation", () => {
+      for (const productNature of PRODUCT_NATURES) {
+        const recommended = recommendFontPreset(productNature).value;
+        expect(evaluateTypographyTradeoff(productNature, recommended)).toBeNull();
+      }
+    });
+
+    it("logs explicit typography trade-offs when overriding presets", () => {
+      const marketingSystem = evaluateTypographyTradeoff("marketing", "system");
+      expect(marketingSystem).not.toBeNull();
+      expect(marketingSystem?.dimension).toBe("typography");
+      expect(marketingSystem?.recommended).toBe("editorial");
+      expect(marketingSystem?.chosen).toBe("system");
+      expect(marketingSystem?.risks.length).toBeGreaterThanOrEqual(1);
+      expect(marketingSystem?.mitigations.length).toBeGreaterThanOrEqual(1);
+
+      const enterpriseEditorial = evaluateTypographyTradeoff("enterprise", "editorial");
+      expect(enterpriseEditorial).not.toBeNull();
+      expect(enterpriseEditorial?.dimension).toBe("typography");
+      expect(enterpriseEditorial?.recommended).toBe("system");
+      expect(enterpriseEditorial?.chosen).toBe("editorial");
     });
   });
 });

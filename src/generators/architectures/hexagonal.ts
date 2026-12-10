@@ -1,10 +1,186 @@
-import type { GeneratorContribution } from "../types.js";
+import type { ArchitectureBlueprint } from "../../engine/index.js";
+import type { GeneratorContribution, VirtualFile } from "../types.js";
 
-export function generateHexagonalFiles(): GeneratorContribution {
+function buildSharedItemCardFile(
+  framework: ArchitectureBlueprint["framework"],
+  styling: ArchitectureBlueprint["styling"],
+): VirtualFile {
+  const isTailwind = styling === "tailwind";
+
+  switch (framework) {
+    case "nextjs":
+      return {
+        path: "src/components/shared/item-card/item-card.tsx",
+        content: `import type { ItemCardProps } from "./item-card.model.js";
+
+export function ItemCard({ label }: ItemCardProps) {
+  return (
+    <li className="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
+      <div className="fe-card-media" aria-hidden="true" />
+      <div className="fe-card-meta">
+        <strong>{label}</strong>
+        <span className="fe-pill fe-pill-accent">Active</span>
+      </div>
+      <span className="fe-muted">Starter item wired from domain port.</span>
+    </li>
+  );
+}
+`,
+      };
+    case "astro":
+      return {
+        path: "src/components/shared/item-card/ItemCard.astro",
+        content: `---
+import type { ItemCardProps } from "./item-card.model.js";
+
+type Props = ItemCardProps;
+
+const { label } = Astro.props;
+---
+<li class="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
+  <div class="fe-card-media" aria-hidden="true"></div>
+  <div class="fe-card-meta">
+    <strong>{label}</strong>
+    <span class="fe-pill fe-pill-accent">Active</span>
+  </div>
+  <span class="fe-muted">Starter item wired from domain port.</span>
+</li>
+`,
+      };
+    case "angular":
+      return {
+        path: "src/components/shared/item-card/item-card.component.ts",
+        content: `import { Component, input } from "@angular/core";
+import type { ItemCardProps } from "./item-card.model.js";
+
+@Component({
+  selector: "app-item-card",
+  standalone: true,
+  template: \`
+    <li class="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
+      <div class="fe-card-media" aria-hidden="true"></div>
+      <div class="fe-card-meta">
+        <strong>{{ card().label }}</strong>
+        <span class="fe-pill fe-pill-accent">Active</span>
+      </div>
+      <span class="fe-muted">Starter item wired from domain port.</span>
+    </li>
+  \`,
+})
+export class ItemCardComponent {
+  readonly card = input.required<ItemCardProps>();
+}
+`,
+      };
+  }
+}
+
+function buildCompositionRoot(framework: ArchitectureBlueprint["framework"]): string {
+  if (framework === "angular") {
+    return `import { InjectionToken, type Provider, type Type } from "@angular/core";
+import type { ItemRepositoryPort } from "../domain/ports/item-repository.port.js";
+import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository.js";
+
+export const ITEM_REPOSITORY = new InjectionToken<ItemRepositoryPort>("ITEM_REPOSITORY");
+
+/**
+ * Section-scoped Angular DI composition root (\`ui/\`, \`domain/\`, \`infrastructure/\`).
+ * Pass \`provideItemsOverview()\` to \`Route.providers\` or \`@Component({ providers: [...] })\`
+ * so Angular components inject \`ITEM_REPOSITORY\` without ever importing \`infrastructure/\`.
+ * Introduce an optional \`application/\` folder only for multi-port orchestration.
+ */
+export function provideItemsOverview(
+  adapter: Type<ItemRepositoryPort> = InMemoryItemRepository,
+): Provider[] {
+  return [{ provide: ITEM_REPOSITORY, useClass: adapter }];
+}
+
+export interface ItemsOverviewContainer {
+  readonly ports: {
+    readonly itemRepository: ItemRepositoryPort;
+  };
+}
+
+export function createItemsOverviewContainer(
+  itemRepository: ItemRepositoryPort = new InMemoryItemRepository(),
+): ItemsOverviewContainer {
+  return {
+    ports: {
+      itemRepository,
+    },
+  };
+}
+`;
+  }
+
+  return `import type { ItemRepositoryPort } from "../domain/ports/item-repository.port.js";
+import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository.js";
+
+export interface ItemsOverviewContainer {
+  readonly ports: {
+    readonly itemRepository: ItemRepositoryPort;
+  };
+}
+
+/**
+ * Section-scoped composition root (\`ui/\`, \`domain/\`, \`infrastructure/\`).
+ * Introduce an optional \`application/\` folder inside this section only when
+ * it orchestrates multiple ports or complex client state transitions.
+ */
+export function createItemsOverviewContainer(
+  itemRepository: ItemRepositoryPort = new InMemoryItemRepository(),
+): ItemsOverviewContainer {
+  return {
+    ports: {
+      itemRepository,
+    },
+  };
+}
+`;
+}
+
+export function generateHexagonalFiles(blueprint: ArchitectureBlueprint): GeneratorContribution {
   return {
     files: [
       {
-        path: "src/domain/entities/item.ts",
+        path: "src/layout/shell.ts",
+        content: `export interface LayoutShellConfig {
+  readonly appTitle: string;
+}
+
+/**
+ * Global layout shell contract. Only introduce local \`ui/\`, \`domain/\`, and
+ * \`infrastructure/\` folders inside \`src/layout/\` when the global shell owns
+ * cross-page live state or streams (e.g., auth session, live ticker).
+ */
+export function createLayoutShell(appTitle: string): LayoutShellConfig {
+  return { appTitle };
+}
+`,
+      },
+      {
+        path: "src/shared/utils/format-label.ts",
+        content: `export function formatLabel(raw: string): string {
+  return raw.trim();
+}
+`,
+      },
+      {
+        path: "src/components/shared/item-card/item-card.model.ts",
+        content: `/**
+ * Reusable UI component contract. Shared components stay presentational by
+ * default (no \`domain/\` or \`infrastructure/\` unless genuinely complex) and
+ * MUST NEVER import from \`components/pages/\`.
+ */
+export interface ItemCardProps {
+  readonly id: string;
+  readonly label: string;
+}
+`,
+      },
+      buildSharedItemCardFile(blueprint.framework, blueprint.styling),
+      {
+        path: "src/components/pages/home/items-overview/domain/entities/item.ts",
         content: `export interface Item {
   readonly id: string;
   readonly title: string;
@@ -17,7 +193,7 @@ export function isVisibleItem(item: Item): boolean {
 `,
       },
       {
-        path: "src/domain/ports/item-repository.port.ts",
+        path: "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
         content: `import type { Item } from "../entities/item.js";
 
 export interface ItemRepositoryPort {
@@ -26,22 +202,7 @@ export interface ItemRepositoryPort {
 `,
       },
       {
-        path: "src/application/use-cases/list-items.use-case.ts",
-        content: `import { isVisibleItem, type Item } from "../../domain/entities/item.js";
-import type { ItemRepositoryPort } from "../../domain/ports/item-repository.port.js";
-
-export class ListItemsUseCase {
-  constructor(private readonly repository: ItemRepositoryPort) {}
-
-  async execute(): Promise<readonly Item[]> {
-    const items = await this.repository.findAll();
-    return items.filter(isVisibleItem);
-  }
-}
-`,
-      },
-      {
-        path: "src/infrastructure/adapters/in-memory-item.repository.ts",
+        path: "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
         content: `import type { Item } from "../../domain/entities/item.js";
 import type { ItemRepositoryPort } from "../../domain/ports/item-repository.port.js";
 
@@ -49,6 +210,8 @@ export class InMemoryItemRepository implements ItemRepositoryPort {
   constructor(
     private readonly seed: readonly Item[] = [
       { id: "1", title: "Core Domain Item", archived: false },
+      { id: "2", title: "Port Adapter Item", archived: false },
+      { id: "3", title: "Boundary Rule Item", archived: false },
     ],
   ) {}
 
@@ -59,38 +222,22 @@ export class InMemoryItemRepository implements ItemRepositoryPort {
 `,
       },
       {
-        path: "src/ui/presenters/items.presenter.ts",
-        content: `import type { Item } from "../../domain/entities/item.js";
+        path: "src/components/pages/home/items-overview/ui/items-overview.presenter.ts",
+        content: `import { formatLabel } from "../../../../../shared/utils/format-label.js";
+import type { ItemCardProps } from "../../../../shared/item-card/item-card.model.js";
+import { isVisibleItem, type Item } from "../domain/entities/item.js";
 
-export interface ItemViewModel {
-  readonly id: string;
-  readonly label: string;
-}
-
-export function presentItems(items: readonly Item[]): readonly ItemViewModel[] {
-  return items.map((item) => ({
+export function presentItemsOverview(items: readonly Item[]): readonly ItemCardProps[] {
+  return items.filter(isVisibleItem).map((item) => ({
     id: item.id,
-    label: item.title,
+    label: formatLabel(item.title),
   }));
 }
 `,
       },
       {
-        path: "src/ui/composition-root.ts",
-        content: `import { ListItemsUseCase } from "../application/use-cases/list-items.use-case.js";
-import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository.js";
-
-export function createApplicationContainer() {
-  const itemRepository = new InMemoryItemRepository();
-  const listItems = new ListItemsUseCase(itemRepository);
-
-  return {
-    useCases: {
-      listItems,
-    },
-  };
-}
-`,
+        path: "src/components/pages/home/items-overview/ui/composition-root.ts",
+        content: buildCompositionRoot(blueprint.framework),
       },
     ],
   };

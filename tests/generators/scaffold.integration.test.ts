@@ -39,27 +39,57 @@ describe("Generators — Filesystem Integration (os.tmpdir)", () => {
     expect(result.targetDir).toBe(targetDir);
     expect(result.filesWritten.length).toBe(plan.files.length);
 
-    const jsonFiles = [
-      "package.json",
-      "tsconfig.json",
-      "biome.json",
-      ".mcp.json",
-      ".gentleai/config.json",
-    ];
+    const jsonFiles = ["package.json", "tsconfig.json", ".mcp.json", ".gentleai/config.json"];
     for (const relPath of jsonFiles) {
       const content = await readFile(path.join(targetDir, relPath), "utf8");
       expect(() => JSON.parse(content)).not.toThrow();
     }
+
+    const eslintConfig = await readFile(path.join(targetDir, "eslint.config.mjs"), "utf8");
+    expect(eslintConfig).toContain("eslint-plugin-boundaries");
+    expect(eslintConfig).toContain("@next/eslint-plugin-next");
 
     const pkg = JSON.parse(await readFile(path.join(targetDir, "package.json"), "utf8")) as {
       name: string;
     };
     expect(pkg.name).toBe("acme-saas");
 
+    const layoutShellStat = await stat(path.join(targetDir, "src/layout/shell.ts"));
+    expect(layoutShellStat.isFile()).toBe(true);
+
     const hexPortStat = await stat(
-      path.join(targetDir, "src/domain/ports/item-repository.port.ts"),
+      path.join(
+        targetDir,
+        "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
+      ),
     );
     expect(hexPortStat.isFile()).toBe(true);
+
+    const compositionRootStat = await stat(
+      path.join(targetDir, "src/components/pages/home/items-overview/ui/composition-root.ts"),
+    );
+    expect(compositionRootStat.isFile()).toBe(true);
+
+    const sharedCardStat = await stat(
+      path.join(targetDir, "src/components/shared/item-card/item-card.model.ts"),
+    );
+    expect(sharedCardStat.isFile()).toBe(true);
+
+    const sharedUtilStat = await stat(path.join(targetDir, "src/shared/utils/format-label.ts"));
+    expect(sharedUtilStat.isFile()).toBe(true);
+
+    const sectionTestStat = await stat(
+      path.join(targetDir, "tests/pages/home/items-overview.test.ts"),
+    );
+    expect(sectionTestStat.isFile()).toBe(true);
+
+    await expect(stat(path.join(targetDir, "src/domain"))).rejects.toThrow();
+    await expect(stat(path.join(targetDir, "src/application"))).rejects.toThrow();
+    await expect(stat(path.join(targetDir, "src/infrastructure"))).rejects.toThrow();
+    await expect(stat(path.join(targetDir, "src/ui"))).rejects.toThrow();
+    await expect(
+      stat(path.join(targetDir, "src/components/pages/home/items-overview/application")),
+    ).rejects.toThrow();
 
     const preCommit = await readFile(path.join(targetDir, ".husky/pre-commit"), "utf8");
     expect(preCommit).toContain("npm run lint");

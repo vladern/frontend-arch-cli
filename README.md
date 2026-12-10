@@ -70,10 +70,19 @@ pnpx create-fe-arch my-app
    - *Explicit Overrides:* You can accept the recommendation or override it explicitly. Every override logs concrete risks and mitigations both in the terminal and in the generated `ARCHITECTURE.md`.
 2. **Domain Complexity → Architecture Pattern**
    - **Pragmatic Modular / Feature-Sliced** (`src/features/`, `src/shared/`) for MVPs, medium complexity, and small teams optimizing for delivery speed.
-   - **Hexagonal Architecture (Ports & Adapters)** (`src/domain/`, `src/application/`, `src/infrastructure/`, `src/ui/`) with typed ports and dependency inversion for complex business logic or multiple data sources.
+   - **Hexagonal Architecture (Ports & Adapters)** (`src/layout/`, framework router, `src/components/pages/<page>/<section>/{ui,domain,infrastructure}` with optional `application/` on-demand, `src/components/shared/`, `src/shared/utils/`) with typed ports and dependency inversion for complex business logic or multiple data sources.
 3. **Agentic Mode & Quality Rigor → AI & Guardrails Setup**
    - **Fast Prototype / Low-Token Mode** for compact agent docs and minimal ceremony.
-   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates, strict Biome + `tsconfig.json`, pre-commit hooks, and Vitest + Testing Library.
+   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates (with an optional **CodeGraph MCP** opt-in explaining its AST-graph token savings and trade-offs), strict ESLint 9 Flat Config + `eslint-plugin-boundaries` + `eslint-config-prettier/flat`, Prettier + `.editorconfig`, strict `tsconfig.json`, baseline `.github/workflows/ci.yml`, `.env.example`, Husky pre-commit hooks, and Vitest + Testing Library. Post-scaffold, the CLI can run `git init` (so Husky activates cleanly), `npm install`, and guided opt-in setup for `gentle-ai` / `codegraph`.
+4. **Styling Approach → CSS Strategy**
+   - **Tailwind CSS v4 (`@import "tailwindcss"` + `@theme inline`)** recommended for Modular MVPs and Low-Token AI workflows (styles co-located with markup, fast iteration).
+   - **Modern Vanilla CSS (`@layer` + `:root` design tokens + logical properties)** recommended for Strict TDD + Hexagonal (zero external styling dependencies and standard web longevity). Explicit overrides log trade-offs in `ARCHITECTURE.md`.
+   - **Theme Presets, Light/Dark & Base Hygiene:** Pick from `ocean`, `slate`, or `emerald` with shared semantic tokens, `<meta name="color-scheme" content="light dark">`, anti-FOUC bootstrap, domain-specific starter shells (`marketing`, `saas`, `enterprise`), base accessibility (`skip-link`, `:focus-visible`, `prefers-reduced-motion`), technical SEO (`favicon.svg`, `robots.txt`, meta description), and real 404/error pages.
+5. **Typography & Web Font Loading → Self-Hosted Font Strategy**
+   - **Editorial Display (`Space Grotesk` + `Inter`)** recommended for `marketing` sites to build brand hierarchy with zero external Google Fonts roundtrips.
+   - **Modern UI Sans (`Inter` + `JetBrains Mono`)** recommended for `saas` apps to sharpen UI controls, badges, SKUs, and technical identifiers.
+   - **System Font Stack (`system-ui`)** recommended for `enterprise` backoffices for zero download overhead and 0 CLS.
+   - Next.js uses built-in `next/font/google`; Astro and Angular self-host variable fonts via `@fontsource-variable/*`. Explicit overrides log trade-offs in `ARCHITECTURE.md`.
 
 ---
 
@@ -92,9 +101,9 @@ pnpx create-fe-arch my-app
 | Dimension | Pragmatic Modular / Feature-Sliced | Hexagonal Architecture (Ports & Adapters) |
 | :--- | :--- | :--- |
 | **Best For** | MVPs, fast-moving product teams, thin-to-medium domain logic | Multiple data sources, critical business invariants, long-lived apps needing framework decoupling |
-| **Folder Layout** | `src/features/<name>/`, `src/shared/` | `src/domain/`, `src/application/`, `src/infrastructure/`, `src/ui/` |
+| **Folder Layout** | `src/features/<name>/`, `src/shared/` | `src/layout/`, router, `src/components/pages/<page>/<section>/{ui,domain,infrastructure}` *(+ optional `application/`)*, `src/components/shared/`, `src/shared/utils/` |
 | **Delivery Speed (Day 1)** | High — minimal files and indirection | Moderate — requires defining ports, adapters, and composition root |
-| **Testability of Core Rules** | Good when feature services stay pure | Excellent — domain and use cases test in milliseconds with zero framework/network mocks |
+| **Testability of Core Rules** | Good when feature services stay pure | Excellent — domain rules, presenters, and optional orchestrators test in milliseconds with zero framework/network mocks |
 | **Over-Engineering Risk** | Low (risk is gradual coupling if boundaries erode) | High on simple CRUD apps (pass-through adapters and DTO boilerplate without real payoff) |
 
 > **Rule of thumb:** Start **Modular** unless you already have complex invariants, multiple backends/adapters, or strict compliance/decoupling requirements. If a single feature grows complex later, promote *that slice* to Hexagonal instead of forcing ceremony across every screen.
@@ -104,7 +113,7 @@ pnpx create-fe-arch my-app
 | Dimension | Fast Prototype / Low-Token Mode | Production / Strict TDD + Agentic Guardrails |
 | :--- | :--- | :--- |
 | **Context Window Budget** | Minimal — compact `CLAUDE.md` and `AGENTS.md` (<1.2 KB each) preserve prompt tokens for fast iteration | Structured — layered instructions (`CLAUDE.md`, `AGENTS.md`, `.gentleai/rules/`) give agents explicit architectural invariants |
-| **AI Verification Loop** | Lightweight (`biome check` + `typecheck`) | Automated TDD gate (`Vitest` + `Testing Library` + strict Biome + strict `tsconfig.json` + `.husky/pre-commit`) |
+| **AI Verification Loop** | Lightweight (`eslint .` with framework plugin + `boundaries` + `typecheck`) | Automated TDD gate (`Vitest` + `Testing Library` + strict ESLint 9 + `boundaries` + strict `tsconfig.json` + `.husky/pre-commit`) |
 | **MCP & Ecosystem Setup** | Omitted to keep repository lean | Generates `.mcp.json` and GentleAI-compatible `.gentleai/config.json` out of the box |
 | **Failure Mode** | AI agents may drift across architectural boundaries or skip edge-case tests in large codebases | Slightly slower initial prototyping due to mandatory Red-Green-Refactor cycles |
 
@@ -134,6 +143,14 @@ npm test            # Vitest unit + os.tmpdir() integration tests
 npm run build       # Compile ESM output to dist/
 npm run dev         # Run interactive CLI directly via tsx
 ```
+
+## Releasing
+
+`create-fe-arch` publishes to **npmjs.org** via [`.github/workflows/release.yml`](.github/workflows/release.yml) with npm provenance whenever a GitHub Release is published:
+
+1. Bump the version with `npm version patch|minor|major` (keep `vX.Y.Z` matching `package.json`).
+2. Push the commit and tag (`git push --follow-tags`).
+3. Create and publish the matching GitHub Release `vX.Y.Z` (requires an `NPM_TOKEN` repository secret or npm Trusted Publishing configured on npmjs.org).
 
 ## License
 

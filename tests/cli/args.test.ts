@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatHelpText, parseCliArgs } from "../../src/cli/args.js";
+import { CLI_VERSION, formatHelpText, parseCliArgs } from "../../src/cli/args.js";
 
 describe("CLI — Argument Parser", () => {
   it("parses empty args with defaults", () => {
@@ -30,5 +31,14 @@ describe("CLI — Argument Parser", () => {
     const help = formatHelpText();
     expect(help).toContain("create-fe-arch");
     expect(help).toContain("--overwrite");
+  });
+
+  it("matches the version declared in package.json", () => {
+    const pkg = JSON.parse(
+      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    ) as { version: string };
+
+    expect(CLI_VERSION).toBe(pkg.version);
+    expect(CLI_VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
 });

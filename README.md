@@ -36,6 +36,10 @@ An interactive TypeScript CLI that guides developers and teams through scaffoldi
 └  Ready to build!
 ```
 
+### Generated Output (Mobile Lighthouse)
+
+![Generated Astro marketing starter scoring 100/100/100/100 and 2/2 on Mobile Lighthouse](assets/lighthouse-mobile.jpg)
+
 ---
 
 ## Quick Start

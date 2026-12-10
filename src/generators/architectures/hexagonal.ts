@@ -15,13 +15,22 @@ function buildSharedItemCardFile(
 
 export function ItemCard({ label }: ItemCardProps) {
   return (
-    <li className="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
-      <div className="fe-card-media" aria-hidden="true" />
+    <li className="${isTailwind ? "item-card rounded-lg border p-5" : "item-card"}">
       <div className="fe-card-meta">
-        <strong>{label}</strong>
-        <span className="fe-pill fe-pill-accent">Active</span>
+        <span className="fe-icon-box" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+            <path d="m2 17 10 5 10-5" />
+            <path d="m2 12 10 5 10-5" />
+          </svg>
+        </span>
+        <span className="fe-pill fe-pill-accent">
+          <span className="fe-dot" aria-hidden="true" />
+          Active
+        </span>
       </div>
-      <span className="fe-muted">Starter item wired from domain port.</span>
+      <strong>{label}</strong>
+      <span className="fe-muted">Starter item wired from vertical-slice domain port.</span>
     </li>
   );
 }
@@ -37,13 +46,22 @@ type Props = ItemCardProps;
 
 const { label } = Astro.props;
 ---
-<li class="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
-  <div class="fe-card-media" aria-hidden="true"></div>
+<li class="${isTailwind ? "item-card rounded-lg border p-5" : "item-card"}">
   <div class="fe-card-meta">
-    <strong>{label}</strong>
-    <span class="fe-pill fe-pill-accent">Active</span>
+    <span class="fe-icon-box" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+        <path d="m2 17 10 5 10-5" />
+        <path d="m2 12 10 5 10-5" />
+      </svg>
+    </span>
+    <span class="fe-pill fe-pill-accent">
+      <span class="fe-dot" aria-hidden="true"></span>
+      Active
+    </span>
   </div>
-  <span class="fe-muted">Starter item wired from domain port.</span>
+  <strong>{label}</strong>
+  <span class="fe-muted">Starter item wired from vertical-slice domain port.</span>
 </li>
 `,
       };
@@ -57,13 +75,22 @@ import type { ItemCardProps } from "./item-card.model.js";
   selector: "app-item-card",
   standalone: true,
   template: \`
-    <li class="${isTailwind ? "item-card rounded-lg border p-4" : "item-card"}">
-      <div class="fe-card-media" aria-hidden="true"></div>
+    <li class="${isTailwind ? "item-card rounded-lg border p-5" : "item-card"}">
       <div class="fe-card-meta">
-        <strong>{{ card().label }}</strong>
-        <span class="fe-pill fe-pill-accent">Active</span>
+        <span class="fe-icon-box" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+            <path d="m2 17 10 5 10-5" />
+            <path d="m2 12 10 5 10-5" />
+          </svg>
+        </span>
+        <span class="fe-pill fe-pill-accent">
+          <span class="fe-dot" aria-hidden="true"></span>
+          Active
+        </span>
       </div>
-      <span class="fe-muted">Starter item wired from domain port.</span>
+      <strong>{{ card().label }}</strong>
+      <span class="fe-muted">Starter item wired from vertical-slice domain port.</span>
     </li>
   \`,
 })

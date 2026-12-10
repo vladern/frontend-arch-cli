@@ -742,6 +742,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(nextEditorialCss).toContain("text-wrap: balance");
     expect(nextEditorialCss).toContain("text-wrap: pretty");
     expect(nextEditorialCss).toContain("clamp(2rem, 1rem + 3vw, 3.25rem)");
+    expect(nextEditorialCss).not.toContain('"Space Grotesk Fallback"');
 
     const nextModern = composeBlueprint(
       createBlueprint({
@@ -784,7 +785,11 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(astroLayoutSrc).toContain('import "@fontsource-variable/inter";');
     const astroCss = getFile(astroEditorial.files, "src/styles/global.css");
     expect(astroCss).toContain('"Space Grotesk Variable"');
+    expect(astroCss).toContain('"Space Grotesk Fallback"');
     expect(astroCss).toContain('"Inter Variable"');
+    expect(astroCss).toContain('"Inter Fallback"');
+    expect(astroCss).toContain("size-adjust:");
+    expect(astroCss).toContain("ascent-override:");
 
     const angularModern = composeBlueprint(
       createBlueprint({
@@ -809,6 +814,9 @@ describe("Generators — Pure Virtual File Composer", () => {
       "node_modules/@fontsource-variable/jetbrains-mono/index.css",
       "src/styles.css",
     ]);
+    const angularModernCss = getFile(angularModern.files, "src/styles.css");
+    expect(angularModernCss).toContain('"Inter Fallback"');
+    expect(angularModernCss).toContain('"JetBrains Mono Fallback"');
 
     const angularSystem = composeBlueprint(
       createBlueprint({
@@ -828,6 +836,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(angularSystemJson.projects["ng-system"]?.architect.build.options.styles).toEqual([
       "src/styles.css",
     ]);
+    expect(getFile(angularSystem.files, "src/styles.css")).not.toContain('"Inter Fallback"');
   });
 
   it("includes Prettier + eslint-config-prettier, .editorconfig, .env.example, and strict-tdd CI workflow", () => {
@@ -958,5 +967,90 @@ describe("Generators — Pure Virtual File Composer", () => {
       "NotFoundComponent",
     );
     expect(getFile(angularEnterprise.files, "angular.json")).toContain('"input": "public"');
+  });
+
+  it("matches Stitch v2 domain layouts without conflicting theme-toggle aria-labels or generic link text", () => {
+    const astroMarketing = composeBlueprint(
+      createBlueprint({
+        projectName: "stitch-brand",
+        productNature: "marketing",
+        domainComplexity: "pragmatic",
+        agenticMode: "strict-tdd",
+        stylingOverride: "tailwind",
+        themePreset: "ocean",
+      }),
+    );
+    const astroIndex = getFile(astroMarketing.files, "src/pages/index.astro");
+    expect(astroIndex).not.toContain('aria-label="Toggle color theme"');
+    expect(astroIndex).toContain("fe-sr-only");
+    expect(astroIndex).toContain("fe-hero-section");
+    expect(astroIndex).toContain("fe-window");
+    expect(astroIndex).toContain("fe-terminal");
+    expect(astroIndex).toContain("fe-window-metrics");
+    expect(astroIndex).toContain("fe-logo-strip");
+    expect(astroIndex).toContain("fe-icon-box");
+    expect(astroIndex).toContain("fe-cta-banner");
+    expect(astroIndex).toContain("fe-footer-bottom");
+    expect(astroIndex).not.toContain("SOC2");
+    expect(astroIndex).not.toMatch(/>\s*Learn more/i);
+
+    const astroCss = getFile(astroMarketing.files, "src/styles/global.css");
+    expect(astroCss).toContain(".fe-sr-only");
+    expect(astroCss).toContain(".fe-window");
+    expect(astroCss).toContain(".fe-icon-box");
+    expect(astroCss).toContain(".fe-cta-banner");
+    expect(astroCss).toContain(".fe-hero-section");
+    expect(astroCss).toContain(".fe-product-media");
+    expect(astroCss).toContain(".fe-kpi-grid");
+
+    const nextSaas = composeBlueprint(
+      createBlueprint({
+        projectName: "stitch-store",
+        productNature: "saas",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+        stylingOverride: "tailwind",
+        themePreset: "ocean",
+      }),
+    );
+    expect(getFile(nextSaas.files, "src/app/theme-toggle.tsx")).not.toContain(
+      'aria-label="Toggle color theme"',
+    );
+    expect(getFile(nextSaas.files, "src/app/theme-toggle.tsx")).toContain("fe-sr-only");
+    const nextPage = getFile(nextSaas.files, "src/app/page.tsx");
+    expect(nextPage).toContain("fe-store-header");
+    expect(nextPage).toContain("fe-banner");
+    expect(nextPage).toContain("fe-filter-bar");
+    expect(nextPage).toContain("Cart");
+    expect(nextPage).toContain("fe-footer-bottom");
+
+    const nextModularSaas = composeBlueprint(
+      createBlueprint({
+        projectName: "stitch-store-mod",
+        productNature: "saas",
+        domainComplexity: "pragmatic",
+        agenticMode: "low-token",
+      }),
+    );
+    expect(getFile(nextModularSaas.files, "src/app/page.tsx")).toContain("fe-product-media");
+
+    const angularEnterprise = composeBlueprint(
+      createBlueprint({
+        projectName: "stitch-erp",
+        productNature: "enterprise",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    const ngApp = getFile(angularEnterprise.files, "src/app/app.component.ts");
+    expect(ngApp).not.toContain('aria-label="Toggle color theme"');
+    expect(ngApp).toContain("fe-sr-only");
+    expect(ngApp).toContain("fe-sidebar");
+    expect(ngApp).toContain("fe-topbar");
+    expect(ngApp).toContain("fe-kpi-grid");
+    expect(ngApp).toContain("fe-table-panel");
+    expect(ngApp).toContain("fe-user-profile");
+    expect(ngApp).toContain("Workspace Admin");
+    expect(ngApp).toContain("fe-table");
   });
 });

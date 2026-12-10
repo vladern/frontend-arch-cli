@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .atl/
+.engram/
 .env
 .env.*
 *.log

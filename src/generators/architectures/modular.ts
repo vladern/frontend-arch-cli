@@ -20,7 +20,7 @@ export function err<E>(error: E): Result<never, E> {
       },
       {
         path: "src/shared/index.ts",
-        content: `export { err, ok, type Result } from "./lib/result.js";
+        content: `export { err, ok, type Result } from "./lib/result";
 `,
       },
       {
@@ -34,8 +34,8 @@ export function err<E>(error: E): Result<never, E> {
       },
       {
         path: "src/features/catalog/service.ts",
-        content: `import { ok, type Result } from "../../shared/index.js";
-import type { CatalogItem } from "./model.js";
+        content: `import { ok, type Result } from "../../shared";
+import type { CatalogItem } from "./model";
 
 const DEFAULT_ITEMS: readonly CatalogItem[] = [
   { id: "item-1", name: "Core Module", active: true },
@@ -52,8 +52,8 @@ export function listActiveCatalogItems(
       },
       {
         path: "src/features/catalog/index.ts",
-        content: `export type { CatalogItem } from "./model.js";
-export { listActiveCatalogItems } from "./service.js";
+        content: `export type { CatalogItem } from "./model";
+export { listActiveCatalogItems } from "./service";
 `,
       },
     ],

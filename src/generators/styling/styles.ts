@@ -1169,17 +1169,17 @@ function buildTailwindPackage(framework: Framework): PackageContribution {
   if (framework === "astro") {
     return {
       devDependencies: {
-        "@tailwindcss/vite": "^4.3.0",
-        tailwindcss: "^4.3.0",
+        "@tailwindcss/vite": "^4.3.5",
+        tailwindcss: "^4.3.5",
       },
     };
   }
 
   return {
     devDependencies: {
-      "@tailwindcss/postcss": "^4.3.0",
-      postcss: "^8.5.0",
-      tailwindcss: "^4.3.0",
+      "@tailwindcss/postcss": "^4.3.5",
+      postcss: "^8.5.35",
+      tailwindcss: "^4.3.5",
     },
   };
 }

@@ -83,7 +83,7 @@ pnpx create-fe-arch my-app
    - **Hexagonal Architecture (Ports & Adapters)** (`src/layout/`, framework router, `src/components/pages/<page>/<section>/{ui,domain,infrastructure}` with optional `application/` on-demand, `src/components/shared/`, `src/shared/utils/`) with typed ports and dependency inversion for complex business logic or multiple data sources.
 3. **Agentic Mode & Quality Rigor → AI & Guardrails Setup**
    - **Fast Prototype / Low-Token Mode** for compact agent docs and minimal ceremony.
-   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates (with an optional **CodeGraph MCP** opt-in explaining its AST-graph token savings and trade-offs), strict ESLint 9 Flat Config + `eslint-plugin-boundaries` + `eslint-config-prettier/flat`, Prettier + `.editorconfig`, strict `tsconfig.json`, baseline `.github/workflows/ci.yml`, `.env.example`, Husky pre-commit hooks, and Vitest + Testing Library. Post-scaffold, the CLI can run `git init` (so Husky activates cleanly), `npm install`, and guided opt-in setup for `gentle-ai` / `codegraph`.
+   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates (with an optional **CodeGraph MCP** opt-in explaining its AST-graph token savings and trade-offs), strict ESLint 10 Flat Config + `eslint-plugin-boundaries` + `eslint-config-prettier/flat`, Prettier + `.editorconfig`, strict `tsconfig.json`, baseline `.github/workflows/ci.yml`, `.env.example`, Husky pre-commit hooks, and Vitest + Testing Library. Post-scaffold, the CLI can run `git init` (so Husky activates cleanly), `npm install`, and guided opt-in setup for `gentle-ai` / `codegraph`.
 4. **Styling Approach → CSS Strategy**
    - **Tailwind CSS v4 (`@import "tailwindcss"` + `@theme inline`)** recommended for Modular MVPs and Low-Token AI workflows (styles co-located with markup, fast iteration).
    - **Modern Vanilla CSS (`@layer` + `:root` design tokens + logical properties)** recommended for Strict TDD + Hexagonal (zero external styling dependencies and standard web longevity). Explicit overrides log trade-offs in `ARCHITECTURE.md`.
@@ -123,7 +123,7 @@ pnpx create-fe-arch my-app
 | Dimension | Fast Prototype / Low-Token Mode | Production / Strict TDD + Agentic Guardrails |
 | :--- | :--- | :--- |
 | **Context Window Budget** | Minimal — compact `CLAUDE.md` and `AGENTS.md` (<1.2 KB each) preserve prompt tokens for fast iteration | Structured — layered instructions (`CLAUDE.md`, `AGENTS.md`, `.gentleai/rules/`) give agents explicit architectural invariants |
-| **AI Verification Loop** | Lightweight (`eslint .` with framework plugin + `boundaries` + `typecheck`) | Automated TDD gate (`Vitest` + `Testing Library` + strict ESLint 9 + `boundaries` + strict `tsconfig.json` + `.husky/pre-commit`) |
+| **AI Verification Loop** | Lightweight (`eslint .` with framework plugin + `boundaries` + `typecheck`) | Automated TDD gate (`Vitest` + `Testing Library` + strict ESLint 10 + `boundaries` + strict `tsconfig.json` + `.husky/pre-commit`) |
 | **MCP & Ecosystem Setup** | Omitted to keep repository lean | Generates `.mcp.json` and GentleAI-compatible `.gentleai/config.json` out of the box |
 | **Failure Mode** | AI agents may drift across architectural boundaries or skip edge-case tests in large codebases | Slightly slower initial prototyping due to mandatory Red-Green-Refactor cycles |
 

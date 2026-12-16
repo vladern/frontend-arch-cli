@@ -88,11 +88,20 @@ describe("Generators — Pure Virtual File Composer", () => {
       expect.arrayContaining(["next.config.ts", "src/app/layout.tsx", "src/app/page.tsx"]),
     );
     const nextTsConfig = JSON.parse(getFile(nextPlan.files, "tsconfig.json")) as {
-      compilerOptions: { jsx?: string; lib?: string[]; plugins?: Array<{ name: string }> };
+      compilerOptions: {
+        allowJs?: boolean;
+        jsx?: string;
+        lib?: string[];
+        plugins?: Array<{ name: string }>;
+      };
+      include?: string[];
     };
-    expect(nextTsConfig.compilerOptions.jsx).toBe("preserve");
+    expect(nextTsConfig.compilerOptions.allowJs).toBe(true);
+    expect(nextTsConfig.compilerOptions.jsx).toBe("react-jsx");
     expect(nextTsConfig.compilerOptions.lib).toContain("DOM");
     expect(nextTsConfig.compilerOptions.plugins).toEqual([{ name: "next" }]);
+    expect(nextTsConfig.include).toContain(".next/types/**/*.ts");
+    expect(nextTsConfig.include).toContain(".next/dev/types/**/*.ts");
 
     const angularPlan = composeBlueprint(
       createBlueprint({
@@ -254,7 +263,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(pkg.scripts.lint).toBe("eslint .");
   });
 
-  it("configures framework-native ESLint 9 flat config for Astro, Next.js, and Angular", () => {
+  it("configures framework-native ESLint 10 flat config for Astro, Next.js, and Angular", () => {
     const astroPlan = composeBlueprint(
       createBlueprint({
         projectName: "astro-lint",
@@ -283,7 +292,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     };
     expect(nextPkg.devDependencies["@next/eslint-plugin-next"]).toBeDefined();
     const nextEslint = getFile(nextPlan.files, "eslint.config.mjs");
-    expect(nextEslint).toContain("flatConfig.coreWebVitals");
+    expect(nextEslint).toContain('configs["core-web-vitals"]');
 
     const angularPlan = composeBlueprint(
       createBlueprint({
@@ -315,7 +324,8 @@ describe("Generators — Pure Virtual File Composer", () => {
     const hexEslint = getFile(hexStrictPlan.files, "eslint.config.mjs");
     expect(hexEslint).toContain("section-domain");
     expect(hexEslint).toContain("section-infrastructure");
-    expect(hexEslint).toContain("section-composition-root");
+    expect(hexEslint).toContain('"boundaries/files"');
+    expect(hexEslint).toContain('category: "composition-root"');
     expect(hexEslint).toContain("section-ui");
     expect(hexEslint).toContain("shared-component");
     expect(hexEslint).toContain("shared-utils");
@@ -337,7 +347,8 @@ describe("Generators — Pure Virtual File Composer", () => {
     );
     const modularEslint = getFile(modularLowTokenPlan.files, "eslint.config.mjs");
     expect(modularEslint).toContain("feature-barrel");
-    expect(modularEslint).toContain("feature-internal");
+    expect(modularEslint).toContain('"boundaries/files"');
+    expect(modularEslint).toContain('type: "feature"');
     expect(modularEslint).toContain("shared");
     expect(modularEslint).toContain('default: "disallow"');
     expect(modularEslint).not.toContain("section-domain");
@@ -361,6 +372,8 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(angularRoot).toContain("ITEM_REPOSITORY");
     expect(angularRoot).toContain("provideItemsOverview");
     expect(angularRoot).toContain("Provider[]");
+    expect(angularRoot).toContain("useFactory");
+    expect(angularRoot).not.toContain("useClass");
     expect(angularRoot).toContain("createItemsOverviewContainer");
 
     const angularPort = getFile(
@@ -453,7 +466,7 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     expect(getFile(astroMod.files, "src/pages/index.astro")).toContain(
-      'from "../features/catalog/index.js"',
+      'from "../features/catalog"',
     );
     expect(getFile(astroMod.files, "src/pages/index.astro")).toContain("listActiveCatalogItems");
     expect(getFile(astroMod.files, "eslint.config.mjs")).toContain("src/layouts/**");
@@ -466,9 +479,7 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    expect(getFile(nextMod.files, "src/app/page.tsx")).toContain(
-      'from "../features/catalog/index.js"',
-    );
+    expect(getFile(nextMod.files, "src/app/page.tsx")).toContain('from "../features/catalog"');
     expect(getFile(nextMod.files, "src/app/page.tsx")).toContain("listActiveCatalogItems");
 
     const angularMod = composeBlueprint(
@@ -480,7 +491,7 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
-      'from "../features/catalog/index.js"',
+      'from "../features/catalog"',
     );
     expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
       "listActiveCatalogItems",
@@ -1056,5 +1067,56 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(ngApp).toContain("fe-user-profile");
     expect(ngApp).toContain("Workspace Admin");
     expect(ngApp).toContain("fe-table");
+  });
+
+  it("emits extensionless relative imports and configures the TypeScript resolver for eslint-plugin-boundaries", () => {
+    for (const framework of FRAMEWORKS) {
+      for (const architecture of ARCHITECTURE_PATTERNS) {
+        const plan = composeBlueprint(
+          createBlueprint({
+            projectName: `bundler-${framework}-${architecture}`,
+            productNature: "saas",
+            frameworkOverride: framework,
+            domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
+            agenticMode: "strict-tdd",
+          }),
+        );
+
+        for (const file of plan.files) {
+          if (
+            file.path.endsWith(".ts") ||
+            file.path.endsWith(".tsx") ||
+            file.path.endsWith(".astro")
+          ) {
+            expect(file.content).not.toMatch(/from\s+["']\.{1,2}\/[^"']+\.js["']/);
+          }
+        }
+
+        const eslintConfig = getFile(plan.files, "eslint.config.mjs");
+        expect(eslintConfig).toContain('"import/resolver"');
+        expect(eslintConfig).toContain("typescript:");
+
+        const pkg = JSON.parse(getFile(plan.files, "package.json")) as {
+          dependencies: Record<string, string>;
+          devDependencies: Record<string, string>;
+        };
+        expect(pkg.devDependencies["eslint-import-resolver-typescript"]).toBeDefined();
+        expect(pkg.devDependencies.eslint?.startsWith("^10.")).toBe(true);
+        expect(pkg.devDependencies.vitest?.startsWith("^5.")).toBe(true);
+        expect(pkg.devDependencies.typescript?.startsWith("~6.0.")).toBe(true);
+        if (framework === "nextjs") {
+          expect(pkg.dependencies.next?.startsWith("^16.")).toBe(true);
+          expect(pkg.devDependencies["@types/node"]).toBeDefined();
+        }
+        if (framework === "astro") {
+          expect(pkg.dependencies.astro?.startsWith("^7.")).toBe(true);
+        }
+        if (framework === "angular") {
+          expect(pkg.dependencies["@angular/core"]?.startsWith("^22.")).toBe(true);
+          expect(pkg.devDependencies["@angular/build"]?.startsWith("^22.")).toBe(true);
+          expect(pkg.devDependencies["@angular-devkit/build-angular"]).toBeUndefined();
+        }
+      }
+    }
   });
 });

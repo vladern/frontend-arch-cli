@@ -108,7 +108,7 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
                   </div>
                   <div class="fe-metric-box">
                     <span class="fe-muted">Boundaries</span>
-                    <strong class="fe-metric-value">ESLint 9</strong>
+                    <strong class="fe-metric-value">ESLint 10</strong>
                   </div>
                 </div>
                 <div class="fe-metric-box">
@@ -131,7 +131,7 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
           <p class="fe-eyebrow">Built with modern web standards</p>
           <div class="fe-logo-row">
             <span class="fe-logo-item">TypeScript Strict</span>
-            <span class="fe-logo-item">ESLint 9 Boundaries</span>
+            <span class="fe-logo-item">ESLint 10 Boundaries</span>
             <span class="fe-logo-item">Self-Hosted Fonts</span>
             <span class="fe-logo-item">Light &amp; Dark Tokens</span>
           </div>
@@ -203,7 +203,7 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
           <div>
             <strong>Standards</strong>
             <div class="fe-footer-list">
-              <span>ESLint 9</span>
+              <span>ESLint 10</span>
               <span>Prettier</span>
               <span>WCAG Base</span>
             </div>
@@ -504,11 +504,11 @@ function buildAngularAppComponent(blueprint: ArchitectureBlueprint): string {
 import {
   ITEM_REPOSITORY,
   provideItemsOverview,
-} from "../components/pages/home/items-overview/ui/composition-root.js";
-import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter.js";
-import { ItemCardComponent } from "../components/shared/item-card/item-card.component.js";
-import type { ItemCardProps } from "../components/shared/item-card/item-card.model.js";
-import { createLayoutShell } from "../layout/shell.js";
+} from "../components/pages/home/items-overview/ui/composition-root";
+import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter";
+import { ItemCardComponent } from "../components/shared/item-card/item-card.component";
+import type { ItemCardProps } from "../components/shared/item-card/item-card.model";
+import { createLayoutShell } from "../layout/shell";
 
 ${themeHelper}
 
@@ -538,7 +538,7 @@ ${themeMethods}
   }
 
   return `import { Component, signal } from "@angular/core";
-import { type CatalogItem, listActiveCatalogItems } from "../features/catalog/index.js";
+import { type CatalogItem, listActiveCatalogItems } from "../features/catalog";
 
 ${themeHelper}
 
@@ -578,7 +578,7 @@ export function generateAngularFiles(blueprint: ArchitectureBlueprint): Generato
         sourceRoot: "src",
         architect: {
           build: {
-            builder: "@angular-devkit/build-angular:application",
+            builder: "@angular/build:application",
             options: {
               outputPath: "dist",
               index: "src/index.html",
@@ -601,17 +601,18 @@ export function generateAngularFiles(blueprint: ArchitectureBlueprint): Generato
         typecheck: "tsc --noEmit",
       },
       dependencies: {
-        "@angular/common": "^19.2.0",
-        "@angular/compiler": "^19.2.0",
-        "@angular/core": "^19.2.0",
-        "@angular/platform-browser": "^19.2.0",
-        "@angular/router": "^19.2.0",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
+        "@angular/router": "^22.3.3",
         rxjs: "^7.8.2",
+        tslib: "^2.8.1",
       },
       devDependencies: {
-        "@angular-devkit/build-angular": "^19.2.0",
-        "@angular/cli": "^19.2.0",
-        "@angular/compiler-cli": "^19.2.0",
+        "@angular/build": "^22.3.2",
+        "@angular/cli": "^22.3.2",
+        "@angular/compiler-cli": "^22.3.3",
       },
     },
     files: [
@@ -649,7 +650,7 @@ export function generateAngularFiles(blueprint: ArchitectureBlueprint): Generato
         path: "src/app/app.config.ts",
         content: `import type { ApplicationConfig } from "@angular/core";
 import { provideRouter } from "@angular/router";
-import { NotFoundComponent } from "./not-found.component.js";
+import { NotFoundComponent } from "./not-found.component";
 
 export const appConfig: ApplicationConfig = {
   providers: [provideRouter([{ path: "**", component: NotFoundComponent }])],
@@ -686,8 +687,8 @@ export class NotFoundComponent {}
       {
         path: "src/main.ts",
         content: `import { bootstrapApplication } from "@angular/platform-browser";
-import { AppComponent } from "./app/app.component.js";
-import { appConfig } from "./app/app.config.js";
+import { AppComponent } from "./app/app.component";
+import { appConfig } from "./app/app.config";
 
 bootstrapApplication(AppComponent, appConfig).catch((error: unknown) => {
   console.error(error);

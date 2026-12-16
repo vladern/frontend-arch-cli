@@ -202,7 +202,7 @@ function buildNextjsMarkup(
                     </div>
                     <div className="fe-metric-box">
                       <span className="fe-muted">Boundaries</span>
-                      <strong className="fe-metric-value">ESLint 9</strong>
+                      <strong className="fe-metric-value">ESLint 10</strong>
                     </div>
                   </div>
                   <div className="fe-metric-box">
@@ -225,7 +225,7 @@ function buildNextjsMarkup(
             <p className="fe-eyebrow">Built with modern web standards</p>
             <div className="fe-logo-row">
               <span className="fe-logo-item">TypeScript Strict</span>
-              <span className="fe-logo-item">ESLint 9 Boundaries</span>
+              <span className="fe-logo-item">ESLint 10 Boundaries</span>
               <span className="fe-logo-item">Self-Hosted Fonts</span>
               <span className="fe-logo-item">Light &amp; Dark Tokens</span>
             </div>
@@ -297,7 +297,7 @@ function buildNextjsMarkup(
             <div>
               <strong>Standards</strong>
               <div className="fe-footer-list">
-                <span>ESLint 9</span>
+                <span>ESLint 10</span>
                 <span>Prettier</span>
                 <span>WCAG Base</span>
               </div>
@@ -576,11 +576,11 @@ function buildNextjsMarkup(
 
 function buildHomePageContent(blueprint: ArchitectureBlueprint): string {
   if (blueprint.architecture === "hexagonal") {
-    return `import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root.js";
-import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter.js";
-import { ItemCard } from "../components/shared/item-card/item-card.js";
-import { createLayoutShell } from "../layout/shell.js";
-import { ThemeToggle } from "./theme-toggle.js";
+    return `import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root";
+import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter";
+import { ItemCard } from "../components/shared/item-card/item-card";
+import { createLayoutShell } from "../layout/shell";
+import { ThemeToggle } from "./theme-toggle";
 
 export default async function HomePage() {
   const shell = createLayoutShell("${blueprint.projectName}");
@@ -598,8 +598,8 @@ ${buildNextjsMarkup(blueprint, {
 `;
   }
 
-  return `import { listActiveCatalogItems } from "../features/catalog/index.js";
-import { ThemeToggle } from "./theme-toggle.js";
+  return `import { listActiveCatalogItems } from "../features/catalog";
+import { ThemeToggle } from "./theme-toggle";
 
 export default function HomePage() {
   const result = listActiveCatalogItems();
@@ -625,13 +625,14 @@ export function generateNextjsFiles(blueprint: ArchitectureBlueprint): Generator
         typecheck: "tsc --noEmit",
       },
       dependencies: {
-        next: "^15.2.0",
-        react: "^19.0.0",
-        "react-dom": "^19.0.0",
+        next: "^16.5.2",
+        react: "^19.3.1",
+        "react-dom": "^19.3.1",
       },
       devDependencies: {
-        "@types/react": "^19.0.0",
-        "@types/react-dom": "^19.0.0",
+        "@types/node": "^22.15.0",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
       },
     },
     files: [

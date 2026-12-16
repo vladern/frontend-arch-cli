@@ -11,7 +11,7 @@ function buildSharedItemCardFile(
     case "nextjs":
       return {
         path: "src/components/shared/item-card/item-card.tsx",
-        content: `import type { ItemCardProps } from "./item-card.model.js";
+        content: `import type { ItemCardProps } from "./item-card.model";
 
 export function ItemCard({ label }: ItemCardProps) {
   return (
@@ -40,7 +40,7 @@ export function ItemCard({ label }: ItemCardProps) {
       return {
         path: "src/components/shared/item-card/ItemCard.astro",
         content: `---
-import type { ItemCardProps } from "./item-card.model.js";
+import type { ItemCardProps } from "./item-card.model";
 
 type Props = ItemCardProps;
 
@@ -69,7 +69,7 @@ const { label } = Astro.props;
       return {
         path: "src/components/shared/item-card/item-card.component.ts",
         content: `import { Component, input } from "@angular/core";
-import type { ItemCardProps } from "./item-card.model.js";
+import type { ItemCardProps } from "./item-card.model";
 
 @Component({
   selector: "app-item-card",
@@ -104,22 +104,27 @@ export class ItemCardComponent {
 
 function buildCompositionRoot(framework: ArchitectureBlueprint["framework"]): string {
   if (framework === "angular") {
-    return `import { InjectionToken, type Provider, type Type } from "@angular/core";
-import type { ItemRepositoryPort } from "../domain/ports/item-repository.port.js";
-import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository.js";
+    return `import { InjectionToken, type Provider } from "@angular/core";
+import type { ItemRepositoryPort } from "../domain/ports/item-repository.port";
+import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository";
 
 export const ITEM_REPOSITORY = new InjectionToken<ItemRepositoryPort>("ITEM_REPOSITORY");
+
+function createDefaultItemRepository(): ItemRepositoryPort {
+  return new InMemoryItemRepository();
+}
 
 /**
  * Section-scoped Angular DI composition root (\`ui/\`, \`domain/\`, \`infrastructure/\`).
  * Pass \`provideItemsOverview()\` to \`Route.providers\` or \`@Component({ providers: [...] })\`
  * so Angular components inject \`ITEM_REPOSITORY\` without ever importing \`infrastructure/\`.
+ * Uses \`useFactory\` so domain/infrastructure adapters remain plain framework-agnostic TypeScript classes.
  * Introduce an optional \`application/\` folder only for multi-port orchestration.
  */
 export function provideItemsOverview(
-  adapter: Type<ItemRepositoryPort> = InMemoryItemRepository,
+  factory: () => ItemRepositoryPort = createDefaultItemRepository,
 ): Provider[] {
-  return [{ provide: ITEM_REPOSITORY, useClass: adapter }];
+  return [{ provide: ITEM_REPOSITORY, useFactory: factory }];
 }
 
 export interface ItemsOverviewContainer {
@@ -140,8 +145,8 @@ export function createItemsOverviewContainer(
 `;
   }
 
-  return `import type { ItemRepositoryPort } from "../domain/ports/item-repository.port.js";
-import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository.js";
+  return `import type { ItemRepositoryPort } from "../domain/ports/item-repository.port";
+import { InMemoryItemRepository } from "../infrastructure/adapters/in-memory-item.repository";
 
 export interface ItemsOverviewContainer {
   readonly ports: {
@@ -221,7 +226,7 @@ export function isVisibleItem(item: Item): boolean {
       },
       {
         path: "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
-        content: `import type { Item } from "../entities/item.js";
+        content: `import type { Item } from "../entities/item";
 
 export interface ItemRepositoryPort {
   findAll(): Promise<readonly Item[]>;
@@ -230,8 +235,8 @@ export interface ItemRepositoryPort {
       },
       {
         path: "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
-        content: `import type { Item } from "../../domain/entities/item.js";
-import type { ItemRepositoryPort } from "../../domain/ports/item-repository.port.js";
+        content: `import type { Item } from "../../domain/entities/item";
+import type { ItemRepositoryPort } from "../../domain/ports/item-repository.port";
 
 export class InMemoryItemRepository implements ItemRepositoryPort {
   constructor(
@@ -250,9 +255,9 @@ export class InMemoryItemRepository implements ItemRepositoryPort {
       },
       {
         path: "src/components/pages/home/items-overview/ui/items-overview.presenter.ts",
-        content: `import { formatLabel } from "../../../../../shared/utils/format-label.js";
-import type { ItemCardProps } from "../../../../shared/item-card/item-card.model.js";
-import { isVisibleItem, type Item } from "../domain/entities/item.js";
+        content: `import { formatLabel } from "../../../../../shared/utils/format-label";
+import type { ItemCardProps } from "../../../../shared/item-card/item-card.model";
+import { isVisibleItem, type Item } from "../domain/entities/item";
 
 export function presentItemsOverview(items: readonly Item[]): readonly ItemCardProps[] {
   return items.filter(isVisibleItem).map((item) => ({

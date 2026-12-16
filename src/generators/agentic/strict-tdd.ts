@@ -42,9 +42,9 @@ function buildStarterTest(blueprint: ArchitectureBlueprint): VirtualFile {
     return {
       path: "tests/pages/home/items-overview.test.ts",
       content: `import { describe, expect, it } from "vitest";
-import { InMemoryItemRepository } from "../../../src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.js";
-import { createItemsOverviewContainer } from "../../../src/components/pages/home/items-overview/ui/composition-root.js";
-import { presentItemsOverview } from "../../../src/components/pages/home/items-overview/ui/items-overview.presenter.js";
+import { InMemoryItemRepository } from "../../../src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository";
+import { createItemsOverviewContainer } from "../../../src/components/pages/home/items-overview/ui/composition-root";
+import { presentItemsOverview } from "../../../src/components/pages/home/items-overview/ui/items-overview.presenter";
 
 describe("Home items-overview section (vertical-slice hexagonal)", () => {
   it("presents only non-archived domain items from the wired repository port", async () => {
@@ -67,7 +67,7 @@ describe("Home items-overview section (vertical-slice hexagonal)", () => {
   return {
     path: "tests/features/catalog.service.test.ts",
     content: `import { describe, expect, it } from "vitest";
-import { listActiveCatalogItems } from "../../src/features/catalog/index.js";
+import { listActiveCatalogItems } from "../../src/features/catalog";
 
 describe("listActiveCatalogItems", () => {
   it("filters out inactive catalog items", () => {
@@ -127,12 +127,12 @@ export function generateStrictTddFiles(blueprint: ArchitectureBlueprint): Genera
         prepare: "husky",
       },
       devDependencies: {
-        "@testing-library/dom": "^10.4.0",
-        "@testing-library/user-event": "^14.6.1",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/user-event": "^14.6.15",
         husky: "^9.1.7",
-        jsdom: "^26.0.0",
-        "lint-staged": "^15.5.0",
-        vitest: "^3.1.4",
+        jsdom: "^31.3.0",
+        "lint-staged": "^17.7.0",
+        vitest: "^5.1.2",
       },
     },
     files: [

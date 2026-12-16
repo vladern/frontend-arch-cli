@@ -3,14 +3,14 @@ import type { GeneratorContribution } from "../types.js";
 
 const FRAMEWORK_DEV_DEPS: Record<Framework, Record<string, string>> = {
   astro: {
-    "eslint-plugin-astro": "^1.7.0",
-    "prettier-plugin-astro": "^1.1.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "prettier-plugin-astro": "^1.1.2",
   },
   nextjs: {
-    "@next/eslint-plugin-next": "^15.2.0",
+    "@next/eslint-plugin-next": "^16.5.2",
   },
   angular: {
-    "angular-eslint": "^19.8.0",
+    "angular-eslint": "^22.8.0",
   },
 };
 
@@ -80,7 +80,7 @@ function buildFrameworkConfigBlocks(framework: Framework): string {
     case "nextjs":
       return `  eslint.configs.recommended,
   ...tseslint.configs.recommended,
-  nextPlugin.flatConfig.coreWebVitals,`;
+  nextPlugin.configs["core-web-vitals"],`;
     case "angular":
       return `  {
     files: ["**/*.ts"],
@@ -171,6 +171,12 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
       boundaries,
     },
     settings: {
+      "import/resolver": {
+        typescript: {
+          alwaysTryTypes: true,
+          project: "./tsconfig.json",
+        },
+      },
       "boundaries/elements": [
         { type: "router", pattern: "${routerPattern}" },
         { type: "layout", pattern: ["src/layout/**", "src/layouts/**"] },
@@ -191,17 +197,18 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
           capture: ["page", "section"],
         },
         {
-          type: "section-composition-root",
-          pattern: "src/components/pages/*/*/ui/composition-root.*",
-          capture: ["page", "section"],
-        },
-        {
           type: "section-ui",
           pattern: "src/components/pages/*/*/ui/**",
           capture: ["page", "section"],
         },
         { type: "shared-component", pattern: "src/components/shared/**" },
         { type: "shared-utils", pattern: "src/shared/utils/**" },
+      ],
+      "boundaries/files": [
+        {
+          pattern: "src/components/pages/*/*/ui/composition-root.*",
+          category: "composition-root",
+        },
       ],
     },
     rules: {
@@ -220,7 +227,6 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                       "router",
                       "layout",
                       "section-ui",
-                      "section-composition-root",
                       "shared-component",
                       "shared-utils",
                       "styles",
@@ -287,40 +293,12 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
               },
             },
             {
-              from: { element: { type: "section-composition-root" } },
-              allow: {
-                to: [
-                  {
-                    element: {
-                      type: [
-                        "section-composition-root",
-                        "section-domain",
-                        "section-application",
-                        "section-infrastructure",
-                        "section-ui",
-                      ],
-                      captured: {
-                        page: "{{ from.element.captured.page }}",
-                        section: "{{ from.element.captured.section }}",
-                      },
-                    },
-                  },
-                  { element: { type: "shared-utils" } },
-                ],
-              },
-            },
-            {
               from: { element: { type: "section-ui" } },
               allow: {
                 to: [
                   {
                     element: {
-                      type: [
-                        "section-ui",
-                        "section-domain",
-                        "section-application",
-                        "section-composition-root",
-                      ],
+                      type: ["section-ui", "section-domain", "section-application"],
                       captured: {
                         page: "{{ from.element.captured.page }}",
                         section: "{{ from.element.captured.section }}",
@@ -328,6 +306,25 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                     },
                   },
                   { element: { type: ["shared-component", "shared-utils"] } },
+                ],
+              },
+            },
+            {
+              from: {
+                element: { type: "section-ui" },
+                file: { categories: "composition-root" },
+              },
+              allow: {
+                to: [
+                  {
+                    element: {
+                      type: ["section-infrastructure"],
+                      captured: {
+                        page: "{{ from.element.captured.page }}",
+                        section: "{{ from.element.captured.section }}",
+                      },
+                    },
+                  },
                 ],
               },
             },
@@ -368,9 +365,7 @@ function buildModularBoundariesBlock(framework: Framework): string {
       ? '\n        { type: "layout", pattern: "src/layouts/**" },\n        { type: "styles", pattern: "src/styles/**" },'
       : "";
   const routerAllowed =
-    framework === "astro"
-      ? '["router", "layout", "feature-barrel", "shared", "styles"]'
-      : '["router", "feature-barrel", "shared"]';
+    framework === "astro" ? '["router", "layout", "shared", "styles"]' : '["router", "shared"]';
   const layoutPolicy =
     framework === "astro"
       ? `
@@ -389,11 +384,19 @@ function buildModularBoundariesBlock(framework: Framework): string {
       boundaries,
     },
     settings: {
+      "import/resolver": {
+        typescript: {
+          alwaysTryTypes: true,
+          project: "./tsconfig.json",
+        },
+      },
       "boundaries/elements": [
         { type: "router", pattern: "${routerPattern}" },${layoutElement}
-        { type: "feature-barrel", pattern: "src/features/*/index.*", capture: ["feature"] },
-        { type: "feature-internal", pattern: "src/features/*/**", capture: ["feature"] },
+        { type: "feature", pattern: "src/features/*/**", capture: ["feature"] },
         { type: "shared", pattern: "src/shared/**" },
+      ],
+      "boundaries/files": [
+        { pattern: "src/features/*/index.*", category: "feature-barrel" },
       ],
     },
     rules: {
@@ -406,34 +409,30 @@ function buildModularBoundariesBlock(framework: Framework): string {
             {
               from: { element: { type: "router" } },
               allow: {
-                to: { element: { type: ${routerAllowed} } },
+                to: [
+                  { element: { type: ${routerAllowed} } },
+                  {
+                    element: { type: "feature" },
+                    file: { categories: "feature-barrel" },
+                  },
+                ],
               },
             },${layoutPolicy}
             {
-              from: { element: { type: "feature-barrel" } },
+              from: { element: { type: "feature" } },
               allow: {
                 to: [
                   {
                     element: {
-                      type: ["feature-internal", "feature-barrel"],
+                      type: "feature",
                       captured: { feature: "{{ from.element.captured.feature }}" },
                     },
+                  },
+                  {
+                    element: { type: "feature" },
+                    file: { categories: "feature-barrel" },
                   },
                   { element: { type: "shared" } },
-                ],
-              },
-            },
-            {
-              from: { element: { type: "feature-internal" } },
-              allow: {
-                to: [
-                  {
-                    element: {
-                      type: ["feature-internal", "feature-barrel"],
-                      captured: { feature: "{{ from.element.captured.feature }}" },
-                    },
-                  },
-                  { element: { type: ["feature-barrel", "shared"] } },
                 ],
               },
             },
@@ -481,12 +480,13 @@ ${buildFrameworkConfigBlocks(blueprint.framework)}${buildStrictRulesBlock(bluepr
         "lint:fix": "eslint . --fix",
       },
       devDependencies: {
-        "@eslint/js": "^9.39.0",
-        eslint: "^9.39.0",
+        "@eslint/js": "^10.0.1",
+        eslint: "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
-        "eslint-plugin-boundaries": "^7.4.0",
-        prettier: "^3.10.0",
-        "typescript-eslint": "^8.30.0",
+        "eslint-import-resolver-typescript": "^4.4.6",
+        "eslint-plugin-boundaries": "^7.4.5",
+        prettier: "^3.10.3",
+        "typescript-eslint": "^8.76.0",
         ...FRAMEWORK_DEV_DEPS[blueprint.framework],
       },
     },

@@ -36,7 +36,7 @@ function buildPackageJson(
   const scripts: Record<string, string> = {};
   const dependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {
-    typescript: "^5.8.3",
+    typescript: "~6.0.3",
   };
 
   for (const contrib of contributions) {
@@ -75,7 +75,8 @@ function buildTsConfig(blueprint: ArchitectureBlueprint): string {
   };
 
   if (blueprint.framework === "nextjs") {
-    compilerOptions.jsx = "preserve";
+    compilerOptions.allowJs = true;
+    compilerOptions.jsx = "react-jsx";
     compilerOptions.incremental = true;
     compilerOptions.plugins = [{ name: "next" }];
   }
@@ -93,9 +94,15 @@ function buildTsConfig(blueprint: ArchitectureBlueprint): string {
     compilerOptions.noUnusedParameters = true;
   }
 
+  const include = strictGuardrails ? ["src/**/*", "tests/**/*"] : ["src/**/*"];
+  if (blueprint.framework === "nextjs") {
+    include.unshift("next-env.d.ts");
+    include.push(".next/types/**/*.ts", ".next/dev/types/**/*.ts");
+  }
+
   const tsconfig = {
     compilerOptions,
-    include: strictGuardrails ? ["src/**/*", "tests/**/*"] : ["src/**/*"],
+    include,
     exclude: ["node_modules", "dist"],
   };
 

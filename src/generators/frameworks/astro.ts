@@ -109,7 +109,7 @@ function buildAstroBody(
                 </div>
                 <div class="fe-metric-box">
                   <span class="fe-muted">Boundaries</span>
-                  <strong class="fe-metric-value">ESLint 9</strong>
+                  <strong class="fe-metric-value">ESLint 10</strong>
                 </div>
               </div>
               <div class="fe-metric-box">
@@ -132,7 +132,7 @@ function buildAstroBody(
         <p class="fe-eyebrow">Built with modern web standards</p>
         <div class="fe-logo-row">
           <span class="fe-logo-item">TypeScript Strict</span>
-          <span class="fe-logo-item">ESLint 9 Boundaries</span>
+          <span class="fe-logo-item">ESLint 10 Boundaries</span>
           <span class="fe-logo-item">Self-Hosted Fonts</span>
           <span class="fe-logo-item">Light &amp; Dark Tokens</span>
         </div>
@@ -204,7 +204,7 @@ function buildAstroBody(
         <div>
           <strong>Standards</strong>
           <div class="fe-footer-list">
-            <span>ESLint 9</span>
+            <span>ESLint 10</span>
             <span>Prettier</span>
             <span>WCAG Base</span>
           </div>
@@ -476,10 +476,10 @@ function buildAstroBody(
 function buildAstroIndexPage(blueprint: ArchitectureBlueprint): string {
   if (blueprint.architecture === "hexagonal") {
     return `---
-import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root.js";
-import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter.js";
+import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root";
+import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter";
 import ItemCard from "../components/shared/item-card/ItemCard.astro";
-import { createLayoutShell } from "../layout/shell.js";
+import { createLayoutShell } from "../layout/shell";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const shell = createLayoutShell("${blueprint.projectName}");
@@ -499,7 +499,7 @@ const cards = presentItemsOverview(items);
   }
 
   return `---
-import { listActiveCatalogItems } from "../features/catalog/index.js";
+import { listActiveCatalogItems } from "../features/catalog";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const result = listActiveCatalogItems();
@@ -552,10 +552,10 @@ export function generateAstroFiles(blueprint: ArchitectureBlueprint): GeneratorC
         typecheck: "astro check",
       },
       dependencies: {
-        astro: "^5.5.0",
+        astro: "^7.5.2",
       },
       devDependencies: {
-        "@astrojs/check": "^0.9.4",
+        "@astrojs/check": "^0.9.12",
       },
     },
     files: [

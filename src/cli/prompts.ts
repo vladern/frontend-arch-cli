@@ -329,7 +329,7 @@ export async function collectWizardInput(
       {
         value: "strict-tdd",
         label: "Production / Strict TDD",
-        hint: "Full AI guardrails, ESLint 9, Vitest, CI, Husky",
+        hint: "Full AI guardrails, ESLint 10, Vitest, CI, Husky",
       },
     ],
   });

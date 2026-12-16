@@ -4,6 +4,10 @@ import {
   CODEGRAPH_INSTALL_SPEC,
   GENTLE_AI_REPO_URL,
   type ToolRunner,
+  buildWindowsCmdInvocation,
+  createSystemToolRunner,
+  escapeWindowsCmdArg,
+  pickWindowsExecutable,
   resolveGentleAiInstallSpec,
   runDependencyInstall,
   runGitInit,
@@ -416,4 +420,51 @@ describe("CLI — Post-Scaffold Tooling Bootstrap", () => {
       true,
     );
   });
+
+  it("picks Windows executables preferring native binaries and ignoring extensionless shims", () => {
+    expect(pickWindowsExecutable("C:\\nvm4w\\nodejs\\npm\r\nC:\\nvm4w\\nodejs\\npm.cmd\r\n")).toBe(
+      "C:\\nvm4w\\nodejs\\npm.cmd",
+    );
+    expect(
+      pickWindowsExecutable(
+        "C:\\Program Files\\Tool\\tool.cmd\r\nC:\\Program Files\\Tool\\tool.exe\r\n",
+      ),
+    ).toBe("C:\\Program Files\\Tool\\tool.exe");
+    expect(pickWindowsExecutable("C:\\nvm4w\\nodejs\\npm\r\n")).toBeNull();
+  });
+
+  it("builds cmd.exe /d /s /c invocations with safely escaped arguments and rejects newlines", () => {
+    const invocation = buildWindowsCmdInvocation(
+      "C:\\Program Files\\nodejs\\npm.cmd",
+      ["install", "-g", "@colbymchenry/codegraph", 'a&b%c"d'],
+      "C:\\Windows\\System32\\cmd.exe",
+    );
+    expect(invocation.command).toBe("C:\\Windows\\System32\\cmd.exe");
+    expect(invocation.args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
+    expect(invocation.args[3]).toBe(
+      '""C:\\Program Files\\nodejs\\npm.cmd" ^"install^" ^"-g^" ^"@colbymchenry/codegraph^" ^"a^&b^%c\\^"d^""',
+    );
+    expect(() => escapeWindowsCmdArg("bad\narg")).toThrow();
+  });
+
+  if (process.platform === "win32") {
+    it("runs native and batch Windows commands via createSystemToolRunner without DEP0190 warnings", async () => {
+      const warnings: string[] = [];
+      const onWarning = (warning: Error & { code?: string }) => {
+        warnings.push(`${warning.code ?? ""}:${warning.message}`);
+      };
+      process.on("warning", onWarning);
+
+      try {
+        const runner = createSystemToolRunner();
+        const gitRes = await runner.runCommand("git", ["--version"]);
+        const npmRes = await runner.runCommand("npm", ["--version"]);
+        expect(gitRes).toEqual({ ok: true });
+        expect(npmRes).toEqual({ ok: true });
+        expect(warnings.filter((entry) => entry.includes("DEP0190"))).toEqual([]);
+      } finally {
+        process.off("warning", onWarning);
+      }
+    });
+  }
 });

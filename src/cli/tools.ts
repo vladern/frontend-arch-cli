@@ -62,6 +62,68 @@ export async function resolveGentleAiInstallSpec(
   return null;
 }
 
+const WINDOWS_NATIVE_EXEC_RE = /\.(exe|com)$/i;
+const WINDOWS_SCRIPT_EXEC_RE = /\.(cmd|bat)$/i;
+const WINDOWS_ANY_EXEC_RE = /\.(exe|com|cmd|bat)$/i;
+const CMD_METACHARS_RE = /([()%!^"<>&|])/g;
+
+export function pickWindowsExecutable(whereOutput: string): string | null {
+  const candidates = whereOutput
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  const nativeMatch = candidates.find((candidate) => WINDOWS_NATIVE_EXEC_RE.test(candidate));
+  if (nativeMatch !== undefined) {
+    return nativeMatch;
+  }
+
+  const scriptMatch = candidates.find((candidate) => WINDOWS_SCRIPT_EXEC_RE.test(candidate));
+  return scriptMatch ?? null;
+}
+
+export function escapeWindowsCmdArg(arg: string): string {
+  if (/[\r\n\0]/.test(arg)) {
+    throw new Error("Null bytes and line breaks are not allowed in Windows command arguments");
+  }
+
+  const quotedForCrt = `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`;
+  return quotedForCrt.replace(CMD_METACHARS_RE, "^$1");
+}
+
+export function escapeWindowsCmdCommand(commandPath: string): string {
+  if (/[\r\n\0"]/.test(commandPath)) {
+    throw new Error("Quotes, null bytes, and line breaks are not allowed in Windows command paths");
+  }
+
+  return `"${commandPath}"`;
+}
+
+export function buildWindowsCmdInvocation(
+  commandPath: string,
+  args: readonly string[],
+  comSpec: string = process.env.ComSpec ?? "cmd.exe",
+): { readonly command: string; readonly args: readonly string[] } {
+  const inner = [escapeWindowsCmdCommand(commandPath), ...args.map(escapeWindowsCmdArg)].join(" ");
+  return {
+    command: comSpec,
+    args: ["/d", "/s", "/c", `"${inner}"`],
+  };
+}
+
+async function resolveWindowsCommand(command: string): Promise<string | null> {
+  if (WINDOWS_ANY_EXEC_RE.test(command)) {
+    return command;
+  }
+
+  try {
+    const { stdout } = await execFileAsync("where", [command]);
+    return pickWindowsExecutable(stdout);
+  } catch {
+    return null;
+  }
+}
+
 export function createSystemToolRunner(): ToolRunner {
   return {
     platform: process.platform,
@@ -75,11 +137,22 @@ export function createSystemToolRunner(): ToolRunner {
       }
     },
     async runCommand(command, args, options) {
+      const cwdOption = options?.cwd !== undefined ? { cwd: options.cwd } : {};
       try {
-        await execFileAsync(command, [...args], {
-          shell: process.platform === "win32",
-          ...(options?.cwd !== undefined ? { cwd: options.cwd } : {}),
-        });
+        if (process.platform === "win32") {
+          const resolved = (await resolveWindowsCommand(command)) ?? command;
+          if (WINDOWS_SCRIPT_EXEC_RE.test(resolved)) {
+            const invocation = buildWindowsCmdInvocation(resolved, args);
+            await execFileAsync(invocation.command, [...invocation.args], {
+              ...cwdOption,
+              windowsVerbatimArguments: true,
+            });
+          } else {
+            await execFileAsync(resolved, [...args], cwdOption);
+          }
+        } else {
+          await execFileAsync(command, [...args], cwdOption);
+        }
         return { ok: true };
       } catch (error) {
         const stderr = error instanceof Error ? error.message : String(error);

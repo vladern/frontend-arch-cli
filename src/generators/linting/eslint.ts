@@ -202,6 +202,7 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
           capture: ["page", "section"],
         },
         { type: "shared-component", pattern: "src/components/shared/**" },
+        { type: "shared-domain", pattern: "src/shared/domain/**" },
         { type: "shared-utils", pattern: "src/shared/utils/**" },
       ],
       "boundaries/files": [
@@ -254,7 +255,7 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                       },
                     },
                   },
-                  { element: { type: "shared-utils" } },
+                  { element: { type: ["shared-domain", "shared-utils"] } },
                 ],
               },
             },
@@ -271,7 +272,7 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                       },
                     },
                   },
-                  { element: { type: "shared-utils" } },
+                  { element: { type: ["shared-domain", "shared-utils"] } },
                 ],
               },
             },
@@ -288,7 +289,7 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                       },
                     },
                   },
-                  { element: { type: "shared-utils" } },
+                  { element: { type: ["shared-domain", "shared-utils"] } },
                 ],
               },
             },
@@ -305,7 +306,7 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
                       },
                     },
                   },
-                  { element: { type: ["shared-component", "shared-utils"] } },
+                  { element: { type: ["shared-component", "shared-domain", "shared-utils"] } },
                 ],
               },
             },
@@ -335,6 +336,12 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
               },
             },
             {
+              from: { element: { type: "shared-domain" } },
+              allow: {
+                to: { element: { type: ["shared-domain", "shared-utils"] } },
+              },
+            },
+            {
               from: { element: { type: "shared-utils" } },
               allow: {
                 to: { element: { type: "shared-utils" } },
@@ -346,7 +353,11 @@ function buildHexagonalBoundariesBlocks(framework: Framework): string {
     },
   },
   {
-    files: ["src/**/domain/**/*.{ts,tsx}", "src/**/application/**/*.{ts,tsx}"],
+    files: [
+      "src/**/domain/**/*.{ts,tsx}",
+      "src/**/application/**/*.{ts,tsx}",
+      "src/shared/domain/**/*.{ts,tsx}",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",

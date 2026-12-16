@@ -1542,6 +1542,106 @@ function buildSharedStarterStyles(): string {
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+
+  .fe-auth-shell {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 2rem 1rem;
+    background-image: radial-gradient(
+      ellipse 70% 50% at 50% 0%,
+      color-mix(in oklch, var(--accent) 12%, transparent),
+      transparent 70%
+    );
+  }
+
+  .fe-auth-card {
+    width: min(100%, 26rem);
+    display: grid;
+    gap: 1.25rem;
+    padding: 2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--shadow-card);
+  }
+
+  .fe-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .fe-auth-header {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .fe-auth-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .fe-auth-header p {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 0.9375rem;
+  }
+
+  .fe-auth-form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .fe-field {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .fe-field label {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .fe-field .fe-input {
+    width: 100%;
+    padding-block: 0.5625rem;
+    padding-inline: 0.75rem;
+  }
+
+  .fe-checkbox-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--ink-muted);
+  }
+
+  .fe-field-error {
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid color-mix(in oklch, #ef4444 45%, var(--border));
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in oklch, #ef4444 10%, var(--surface));
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+
+  .fe-btn-full {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .fe-auth-footer {
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--ink-muted);
+  }
 }`;
 }
 

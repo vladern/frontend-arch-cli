@@ -4,7 +4,7 @@ import type { GeneratorContribution } from "../types.js";
 export function generateLowTokenFiles(blueprint: ArchitectureBlueprint): GeneratorContribution {
   const layoutSummary =
     blueprint.architecture === "hexagonal"
-      ? "Layout: src/layout/, router, src/components/pages/<page>/<section>/{ui,domain,infrastructure} (application/ optional), src/components/shared/, src/shared/utils/. Keep domain pure."
+      ? "Layout: src/layout/, router, src/components/pages/<page>/<section>/{domain,application,infrastructure,ui}, src/components/shared/, src/shared/{domain,utils}/. Keep domain & application pure."
       : "Layout: src/features/<feature>/ + src/shared/. Avoid cross-feature internal imports.";
 
   return {

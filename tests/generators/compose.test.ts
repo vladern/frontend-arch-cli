@@ -123,6 +123,39 @@ describe("Generators — Pure Virtual File Composer", () => {
       compilerOptions: { experimentalDecorators?: boolean };
     };
     expect(angularTsConfig.compilerOptions.experimentalDecorators).toBe(true);
+
+    const angularJson = JSON.parse(getFile(angularPlan.files, "angular.json")) as {
+      projects: Record<
+        string,
+        {
+          architect: {
+            build: {
+              defaultConfiguration?: string;
+              configurations?: Record<string, unknown>;
+            };
+            serve?: {
+              builder?: string;
+              defaultConfiguration?: string;
+              configurations?: {
+                development?: { buildTarget?: string };
+                production?: { buildTarget?: string };
+              };
+            };
+          };
+        }
+      >;
+    };
+    const ngArchitect = angularJson.projects["angular-erp"]?.architect;
+    expect(ngArchitect?.build.defaultConfiguration).toBe("production");
+    expect(ngArchitect?.build.configurations?.development).toBeDefined();
+    expect(ngArchitect?.serve?.builder).toBe("@angular/build:dev-server");
+    expect(ngArchitect?.serve?.defaultConfiguration).toBe("development");
+    expect(ngArchitect?.serve?.configurations?.development?.buildTarget).toBe(
+      "angular-erp:build:development",
+    );
+    expect(ngArchitect?.serve?.configurations?.production?.buildTarget).toBe(
+      "angular-erp:build:production",
+    );
   });
 
   it("generates Pragmatic Modular folders without Hexagonal boilerplate", () => {
@@ -150,7 +183,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(paths.some((p) => p.startsWith("src/components/pages/"))).toBe(false);
   });
 
-  it("generates vertical-slice Hexagonal folders (layout, components/pages/<page>/<section>, components/shared, shared/utils) with ports & adapters", () => {
+  it("generates vertical-slice Hexagonal + DDD folders (layout, components/pages/<page>/<section>/{domain,application,infrastructure,ui}, components/shared, shared/{domain,utils})", () => {
     const plan = composeBlueprint(
       createBlueprint({
         projectName: "hex-app",
@@ -163,35 +196,50 @@ describe("Generators — Pure Virtual File Composer", () => {
 
     expect(paths).toEqual(
       expect.arrayContaining([
-        "src/layout/shell.ts",
+        "src/shared/domain/invalid-argument.error.ts",
+        "src/shared/domain/value-object.ts",
+        "src/shared/utils/format-label.ts",
+        "src/components/shared/item-card/item-card.model.ts",
+        "src/layout/theme-toggle/theme-toggle.component.ts",
+        "src/layout/backoffice-shell/backoffice-shell.component.ts",
+        "src/app/app.routes.ts",
+        "src/app/pages/home/home.page.ts",
+        "src/app/pages/login/login.page.ts",
+        "src/app/pages/not-found/not-found.component.ts",
+        "src/components/pages/home/items-overview/domain/value-objects/item-title.ts",
+        "src/components/pages/home/items-overview/domain/value-objects/item-price.ts",
         "src/components/pages/home/items-overview/domain/entities/item.ts",
+        "src/components/pages/home/items-overview/domain/criteria/item-criteria.ts",
         "src/components/pages/home/items-overview/domain/ports/item-repository.port.ts",
+        "src/components/pages/home/items-overview/application/search-all/items-finder.ts",
+        "src/components/pages/home/items-overview/application/search-by-criteria/items-by-criteria-searcher.ts",
         "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
         "src/components/pages/home/items-overview/ui/items-overview.presenter.ts",
+        "src/components/pages/home/items-overview/ui/items-overview.section.ts",
         "src/components/pages/home/items-overview/ui/composition-root.ts",
-        "src/components/shared/item-card/item-card.model.ts",
-        "src/shared/utils/format-label.ts",
       ]),
     );
+    expect(paths).not.toContain("src/layout/shell.ts");
     expect(paths.some((p) => p.startsWith("src/domain/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/infrastructure/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/ui/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/application/"))).toBe(false);
-    expect(paths.some((p) => p.includes("/application/"))).toBe(false);
     expect(paths.some((p) => p.startsWith("src/features/"))).toBe(false);
 
     const compositionRoot = getFile(
       plan.files,
       "src/components/pages/home/items-overview/ui/composition-root.ts",
     );
-    expect(compositionRoot).toContain("ItemRepositoryPort");
-    expect(compositionRoot).toContain("application/");
+    expect(compositionRoot).toContain("ItemRepository");
+    expect(compositionRoot).toContain("ItemsFinder");
+    expect(compositionRoot).toContain("ItemsByCriteriaSearcher");
+    expect(compositionRoot).toContain("../application/search-all/items-finder");
 
     const boundaryRules = getFile(plan.files, ".gentleai/rules/architecture-boundaries.md");
     expect(boundaryRules).toContain("components/pages/<page>/<section>/");
     expect(boundaryRules).toContain("components/shared/");
-    expect(boundaryRules).toContain("shared/utils/");
-    expect(boundaryRules).toContain("OPTIONAL");
+    expect(boundaryRules).toContain("shared/domain/");
+    expect(boundaryRules).toContain("ItemsFinder");
   });
 
   it("generates compact low-token docs and skips heavy guardrails in low-token mode", () => {
@@ -240,12 +288,14 @@ describe("Generators — Pure Virtual File Composer", () => {
         "eslint.config.mjs",
         "vitest.config.ts",
         "tests/setup.ts",
-        "tests/pages/home/items-overview.test.ts",
+        "tests/pages/home/mothers/item.mother.ts",
+        "tests/pages/home/__mocks__/item-repository.mock.ts",
+        "tests/pages/home/items-finder.test.ts",
         ".husky/pre-commit",
       ]),
     );
     expect(paths).not.toContain("biome.json");
-    expect(paths).not.toContain("tests/application/list-items.use-case.test.ts");
+    expect(paths).not.toContain("tests/pages/home/items-overview.test.ts");
 
     const claudeMd = getFile(plan.files, "CLAUDE.md");
     expect(claudeMd.toLowerCase()).toContain("tdd");
@@ -323,11 +373,13 @@ describe("Generators — Pure Virtual File Composer", () => {
     );
     const hexEslint = getFile(hexStrictPlan.files, "eslint.config.mjs");
     expect(hexEslint).toContain("section-domain");
+    expect(hexEslint).toContain("section-application");
     expect(hexEslint).toContain("section-infrastructure");
     expect(hexEslint).toContain('"boundaries/files"');
     expect(hexEslint).toContain('category: "composition-root"');
     expect(hexEslint).toContain("section-ui");
     expect(hexEslint).toContain("shared-component");
+    expect(hexEslint).toContain("shared-domain");
     expect(hexEslint).toContain("shared-utils");
     expect(hexEslint).toContain('default: "disallow"');
     expect(hexEslint).toContain("{{ from.element.captured.page }}");
@@ -368,8 +420,10 @@ describe("Generators — Pure Virtual File Composer", () => {
       angularPlan.files,
       "src/components/pages/home/items-overview/ui/composition-root.ts",
     );
-    expect(angularRoot).toContain("InjectionToken<ItemRepositoryPort>");
+    expect(angularRoot).toContain("InjectionToken<ItemRepository>");
     expect(angularRoot).toContain("ITEM_REPOSITORY");
+    expect(angularRoot).toContain("ITEMS_FINDER");
+    expect(angularRoot).toContain("ITEMS_SEARCHER");
     expect(angularRoot).toContain("provideItemsOverview");
     expect(angularRoot).toContain("Provider[]");
     expect(angularRoot).toContain("useFactory");
@@ -490,10 +544,10 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
-      'from "../features/catalog"',
+    expect(getFile(angularMod.files, "src/app/pages/home/home.page.ts")).toContain(
+      'from "../../../features/catalog"',
     );
-    expect(getFile(angularMod.files, "src/app/app.component.ts")).toContain(
+    expect(getFile(angularMod.files, "src/app/pages/home/home.page.ts")).toContain(
       "listActiveCatalogItems",
     );
 
@@ -506,10 +560,17 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     const astroHexPage = getFile(astroHex.files, "src/pages/index.astro");
-    expect(astroHexPage).toContain("createLayoutShell");
     expect(astroHexPage).toContain("createItemsOverviewContainer");
+    expect(astroHexPage).toContain("itemsFinder.run()");
     expect(astroHexPage).toContain("presentItemsOverview");
-    expect(astroHexPage).toContain("ItemCard");
+    expect(astroHexPage).toContain("AppLayout");
+    expect(astroHexPage).toContain("ItemsOverviewSection");
+    expect(
+      getFile(
+        astroHex.files,
+        "src/components/pages/home/items-overview/ui/ItemsOverviewSection.astro",
+      ),
+    ).toContain("ItemCard");
     expect(filePaths(astroHex.files)).toContain("src/components/shared/item-card/ItemCard.astro");
     expect(getFile(astroHex.files, "eslint.config.mjs")).toContain("src/layouts/**");
 
@@ -522,11 +583,16 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     const nextHexPage = getFile(nextHex.files, "src/app/page.tsx");
-    expect(nextHexPage).toContain("createLayoutShell");
     expect(nextHexPage).toContain("createItemsOverviewContainer");
-    expect(nextHexPage).toContain("presentItemsOverview");
-    expect(nextHexPage).toContain("StorefrontShell");
-    expect(getFile(nextHex.files, "src/app/storefront-shell.tsx")).toContain("ItemCard");
+    expect(nextHexPage).toContain("itemsFinder.run()");
+    expect(nextHexPage).toContain("AppLayout");
+    expect(nextHexPage).toContain("ItemsOverviewSection");
+    expect(
+      getFile(
+        nextHex.files,
+        "src/components/pages/home/items-overview/ui/items-overview.section.tsx",
+      ),
+    ).toContain("ItemCard");
     expect(filePaths(nextHex.files)).toContain("src/components/shared/item-card/item-card.tsx");
 
     const angularHex = composeBlueprint(
@@ -537,14 +603,25 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    const angularHexComponent = getFile(angularHex.files, "src/app/app.component.ts");
-    expect(angularHexComponent).toContain("createLayoutShell");
-    expect(angularHexComponent).toContain("ITEM_REPOSITORY");
-    expect(angularHexComponent).toContain("provideItemsOverview");
-    expect(angularHexComponent).toContain("presentItemsOverview");
-    expect(angularHexComponent).toContain("ItemCardComponent");
-    expect(angularHexComponent).toContain("inject(ITEM_REPOSITORY)");
-    expect(angularHexComponent).not.toContain("infrastructure/");
+    const angularHexRoutes = getFile(angularHex.files, "src/app/app.routes.ts");
+    expect(angularHexRoutes).toContain("provideItemsOverview");
+    expect(angularHexRoutes).toContain("BackofficeShellComponent");
+    expect(angularHexRoutes).toContain("HomePageComponent");
+    expect(angularHexRoutes).toContain("LoginPageComponent");
+    expect(getFile(angularHex.files, "src/app/pages/home/home.page.ts")).toContain(
+      "ItemsOverviewSectionComponent",
+    );
+    expect(getFile(angularHex.files, "src/app/pages/home/home.page.ts")).not.toContain(
+      "infrastructure/",
+    );
+    const angularHexSection = getFile(
+      angularHex.files,
+      "src/components/pages/home/items-overview/ui/items-overview.section.ts",
+    );
+    expect(angularHexSection).toContain("inject(ITEMS_FINDER)");
+    expect(angularHexSection).toContain("presentItemsOverview");
+    expect(angularHexSection).toContain("ItemCardComponent");
+    expect(angularHexSection).not.toContain("infrastructure/");
     expect(filePaths(angularHex.files)).toContain(
       "src/components/shared/item-card/item-card.component.ts",
     );
@@ -649,13 +726,18 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     const saasPage = getFile(saas.files, "src/app/page.tsx");
-    expect(saasPage).toContain("StorefrontShell");
-    const saasShell = getFile(saas.files, "src/app/storefront-shell.tsx");
-    expect(saasShell).toContain("fe-store-header");
-    expect(saasShell).toContain("Cart");
-    expect(saasShell).toContain("fe-filter-bar");
-    expect(saasShell).toContain("fe-chip");
-    expect(saasShell).toContain("fe-footer");
+    expect(saasPage).toContain("AppLayout");
+    expect(saasPage).toContain("ItemsOverviewSection");
+    const saasLayout = getFile(saas.files, "src/layout/app-layout.tsx");
+    expect(saasLayout).toContain("fe-store-header");
+    expect(saasLayout).toContain("Cart");
+    expect(saasLayout).toContain("fe-footer");
+    const saasSection = getFile(
+      saas.files,
+      "src/components/pages/home/items-overview/ui/items-overview.section.tsx",
+    );
+    expect(saasSection).toContain("fe-filter-bar");
+    expect(saasSection).toContain("fe-chip");
     expect(getFile(saas.files, "src/components/shared/item-card/item-card.tsx")).toContain(
       "fe-product-card",
     );
@@ -668,11 +750,20 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    const erpAngular = getFile(enterprise.files, "src/app/app.component.ts");
-    expect(erpAngular).toContain("fe-sidebar");
-    expect(erpAngular).toContain("fe-user-profile");
-    expect(erpAngular).toContain("Workspace Admin");
-    expect(erpAngular).toContain("fe-table");
+    const erpAngularHtml = getFile(
+      enterprise.files,
+      "src/layout/backoffice-shell/backoffice-shell.component.html",
+    );
+    expect(erpAngularHtml).toContain("fe-sidebar");
+    expect(erpAngularHtml).toContain("fe-user-profile");
+    expect(erpAngularHtml).toContain("Workspace Admin");
+    expect(erpAngularHtml).toContain("/login");
+    expect(
+      getFile(
+        enterprise.files,
+        "src/components/pages/home/items-overview/ui/items-overview.section.html",
+      ),
+    ).toContain("fe-table");
   });
 
   it("ships Light/Dark mode support, anti-FOUC bootstrap, theme toggle, and curated preset tokens", () => {
@@ -729,7 +820,9 @@ describe("Generators — Pure Virtual File Composer", () => {
       '<meta name="color-scheme" content="light dark"',
     );
     expect(getFile(angularSlate.files, "src/index.html")).toContain("localStorage.getItem");
-    expect(getFile(angularSlate.files, "src/app/app.component.ts")).toContain("toggleTheme()");
+    expect(
+      getFile(angularSlate.files, "src/layout/theme-toggle/theme-toggle.component.ts"),
+    ).toContain("toggleTheme()");
     expect(getFile(angularSlate.files, "src/styles.css")).toContain("#0f172a");
   });
 
@@ -955,7 +1048,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(getFile(nextSaas.files, "public/robots.txt")).toContain("Allow: /");
     expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('icon: "/favicon.svg"');
     expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('href="#main-content"');
-    expect(getFile(nextSaas.files, "src/app/storefront-shell.tsx")).toContain('id="main-content"');
+    expect(getFile(nextSaas.files, "src/layout/app-layout.tsx")).toContain('id="main-content"');
     expect(getFile(nextSaas.files, "src/app/not-found.tsx")).toContain('id="main-content"');
     expect(getFile(nextSaas.files, "src/app/error.tsx")).toContain('"use client"');
     const nextCss = getFile(nextSaas.files, "src/app/globals.css");
@@ -976,16 +1069,22 @@ describe("Generators — Pure Virtual File Composer", () => {
       '<meta name="description"',
     );
     expect(getFile(angularEnterprise.files, "src/index.html")).toContain('href="/favicon.svg"');
-    expect(getFile(angularEnterprise.files, "src/app/app.component.ts")).toContain(
+    expect(getFile(angularEnterprise.files, "src/app/app.component.html")).toContain(
       'href="#main-content"',
     );
-    expect(getFile(angularEnterprise.files, "src/app/app.component.ts")).toContain(
-      'id="main-content"',
-    );
-    expect(getFile(angularEnterprise.files, "src/app/not-found.component.ts")).toContain(
-      "app-not-found",
-    );
+    expect(
+      getFile(
+        angularEnterprise.files,
+        "src/layout/backoffice-shell/backoffice-shell.component.html",
+      ),
+    ).toContain('id="main-content"');
+    expect(
+      getFile(angularEnterprise.files, "src/app/pages/not-found/not-found.component.ts"),
+    ).toContain("app-not-found");
     expect(getFile(angularEnterprise.files, "src/app/app.config.ts")).toContain(
+      "provideRouter(routes)",
+    );
+    expect(getFile(angularEnterprise.files, "src/app/app.routes.ts")).toContain(
       "NotFoundComponent",
     );
     expect(getFile(angularEnterprise.files, "angular.json")).toContain('"input": "public"');
@@ -1040,17 +1139,21 @@ describe("Generators — Pure Virtual File Composer", () => {
         themePreset: "ocean",
       }),
     );
-    expect(getFile(nextSaas.files, "src/app/theme-toggle.tsx")).not.toContain(
+    expect(getFile(nextSaas.files, "src/layout/theme-toggle.tsx")).not.toContain(
       'aria-label="Toggle color theme"',
     );
-    expect(getFile(nextSaas.files, "src/app/theme-toggle.tsx")).toContain("fe-sr-only");
-    const nextShell = getFile(nextSaas.files, "src/app/storefront-shell.tsx");
-    expect(nextShell).toContain("fe-store-header");
-    expect(nextShell).toContain("fe-banner");
-    expect(nextShell).toContain("fe-filter-bar");
-    expect(nextShell).toContain("fe-chip");
-    expect(nextShell).toContain("Cart");
-    expect(nextShell).toContain("fe-footer-bottom");
+    expect(getFile(nextSaas.files, "src/layout/theme-toggle.tsx")).toContain("fe-sr-only");
+    const nextLayout = getFile(nextSaas.files, "src/layout/app-layout.tsx");
+    expect(nextLayout).toContain("fe-store-header");
+    expect(nextLayout).toContain("Cart");
+    expect(nextLayout).toContain("fe-footer-bottom");
+    const nextSection = getFile(
+      nextSaas.files,
+      "src/components/pages/home/items-overview/ui/items-overview.section.tsx",
+    );
+    expect(nextSection).toContain("fe-banner");
+    expect(nextSection).toContain("fe-filter-bar");
+    expect(nextSection).toContain("fe-chip");
     const nextRepo = getFile(
       nextSaas.files,
       "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
@@ -1090,7 +1193,13 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(getFile(astroSaasHex.files, "src/components/shared/item-card/ItemCard.astro")).toContain(
       "fe-product-card",
     );
-    expect(getFile(astroSaasHex.files, "src/pages/index.astro")).toContain("data-store-grid");
+    expect(
+      getFile(
+        astroSaasHex.files,
+        "src/components/pages/home/items-overview/ui/ItemsOverviewSection.astro",
+      ),
+    ).toContain("data-store-grid");
+    expect(getFile(astroSaasHex.files, "src/layout/AppLayout.astro")).toContain("fe-store-header");
 
     const angularSaasHex = composeBlueprint(
       createBlueprint({
@@ -1102,9 +1211,14 @@ describe("Generators — Pure Virtual File Composer", () => {
       }),
     );
     expect(
-      getFile(angularSaasHex.files, "src/components/shared/item-card/item-card.component.ts"),
+      getFile(angularSaasHex.files, "src/components/shared/item-card/item-card.component.html"),
     ).toContain("fe-product-card");
-    expect(getFile(angularSaasHex.files, "src/app/app.component.ts")).toContain("filteredCards");
+    expect(
+      getFile(
+        angularSaasHex.files,
+        "src/components/pages/home/items-overview/ui/items-overview.section.ts",
+      ),
+    ).toContain("filteredCards");
 
     const angularEnterprise = composeBlueprint(
       createBlueprint({
@@ -1114,16 +1228,116 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    const ngApp = getFile(angularEnterprise.files, "src/app/app.component.ts");
-    expect(ngApp).not.toContain('aria-label="Toggle color theme"');
-    expect(ngApp).toContain("fe-sr-only");
-    expect(ngApp).toContain("fe-sidebar");
-    expect(ngApp).toContain("fe-topbar");
-    expect(ngApp).toContain("fe-kpi-grid");
-    expect(ngApp).toContain("fe-table-panel");
-    expect(ngApp).toContain("fe-user-profile");
-    expect(ngApp).toContain("Workspace Admin");
-    expect(ngApp).toContain("fe-table");
+    const ngShellHtml = getFile(
+      angularEnterprise.files,
+      "src/layout/backoffice-shell/backoffice-shell.component.html",
+    );
+    expect(
+      getFile(angularEnterprise.files, "src/layout/theme-toggle/theme-toggle.component.html"),
+    ).not.toContain('aria-label="Toggle color theme"');
+    expect(
+      getFile(angularEnterprise.files, "src/layout/theme-toggle/theme-toggle.component.html"),
+    ).toContain("fe-sr-only");
+    expect(ngShellHtml).toContain("fe-sidebar");
+    expect(ngShellHtml).toContain("fe-topbar");
+    expect(ngShellHtml).toContain("fe-user-profile");
+    expect(ngShellHtml).toContain("Workspace Admin");
+    const ngSectionHtml = getFile(
+      angularEnterprise.files,
+      "src/components/pages/home/items-overview/ui/items-overview.section.html",
+    );
+    expect(ngSectionHtml).toContain("fe-kpi-grid");
+    expect(ngSectionHtml).toContain("fe-table-panel");
+    expect(ngSectionHtml).toContain("fe-table");
+  });
+
+  it("separates Angular component TypeScript, HTML templates (templateUrl), and CSS styles (styleUrl)", () => {
+    const posixDir = (filePath: string) => filePath.slice(0, filePath.lastIndexOf("/"));
+
+    for (const productNature of ["marketing", "saas", "enterprise"] as const) {
+      for (const architecture of ARCHITECTURE_PATTERNS) {
+        const plan = composeBlueprint(
+          createBlueprint({
+            projectName: `ng-split-${architecture}-${productNature}`,
+            productNature,
+            frameworkOverride: "angular",
+            domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
+            agenticMode: "strict-tdd",
+          }),
+        );
+        const paths = new Set(filePaths(plan.files));
+        const componentTsFiles = plan.files.filter(
+          (f) => f.path.endsWith(".ts") && f.content.includes("@Component("),
+        );
+        expect(componentTsFiles.length).toBeGreaterThan(0);
+
+        for (const componentFile of componentTsFiles) {
+          expect(componentFile.content).not.toMatch(/\btemplate\s*:/);
+          expect(componentFile.content).not.toMatch(/\bstyles\s*:/);
+          const templateMatch = componentFile.content.match(/templateUrl:\s*"\.\/([^"]+)"/);
+          const styleMatch = componentFile.content.match(/styleUrl:\s*"\.\/([^"]+)"/);
+          expect(templateMatch).not.toBeNull();
+          expect(styleMatch).not.toBeNull();
+          if (templateMatch && styleMatch) {
+            const dir = posixDir(componentFile.path);
+            const htmlPath = `${dir}/${templateMatch[1]}`;
+            const cssPath = `${dir}/${styleMatch[1]}`;
+            expect(paths.has(htmlPath)).toBe(true);
+            expect(paths.has(cssPath)).toBe(true);
+            expect(getFile(plan.files, htmlPath)).not.toContain('style="');
+          }
+        }
+      }
+    }
+  });
+
+  it("uses folder-per-component routing in Angular and adds a standalone /login route only for enterprise backoffices", () => {
+    for (const framework of FRAMEWORKS) {
+      for (const architecture of ARCHITECTURE_PATTERNS) {
+        const enterprisePlan = composeBlueprint(
+          createBlueprint({
+            projectName: `bo-${framework}-${architecture}`,
+            productNature: "enterprise",
+            frameworkOverride: framework,
+            domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
+            agenticMode: "strict-tdd",
+          }),
+        );
+        const paths = filePaths(enterprisePlan.files);
+
+        if (framework === "nextjs") {
+          expect(paths).toContain("src/app/login/page.tsx");
+          expect(getFile(enterprisePlan.files, "src/app/login/page.tsx")).toContain(
+            "Sign in to Workspace",
+          );
+        } else if (framework === "astro") {
+          expect(paths).toContain("src/pages/login.astro");
+          expect(getFile(enterprisePlan.files, "src/pages/login.astro")).toContain(
+            "Sign in to Workspace",
+          );
+        } else {
+          expect(paths).toContain("src/app/pages/login/login.page.ts");
+          expect(paths).toContain("src/app/pages/home/home.page.ts");
+          expect(paths).toContain("src/app/pages/not-found/not-found.component.ts");
+          expect(paths).not.toContain("src/app/not-found.component.ts");
+          expect(getFile(enterprisePlan.files, "src/app/pages/login/login.page.html")).toContain(
+            "Sign in to Workspace",
+          );
+        }
+
+        const saasPlan = composeBlueprint(
+          createBlueprint({
+            projectName: `saas-${framework}-${architecture}`,
+            productNature: "saas",
+            frameworkOverride: framework,
+            domainComplexity: architecture === "hexagonal" ? "complex" : "pragmatic",
+            agenticMode: "low-token",
+          }),
+        );
+        const saasPaths = filePaths(saasPlan.files);
+        expect(saasPaths.some((p) => p.includes("login"))).toBe(false);
+      }
+    }
   });
 
   it("emits extensionless relative imports and configures the TypeScript resolver for eslint-plugin-boundaries", () => {

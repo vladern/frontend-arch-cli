@@ -8,19 +8,19 @@ function buildBoundaryRules(blueprint: ArchitectureBlueprint): string {
         ? "\n7. Angular DI: export `InjectionToken` and `provideX()` from `ui/composition-root.ts` and wire them in `Route.providers` or `@Component.providers`—components MUST inject tokens without importing `infrastructure/`."
         : "";
 
-    return `# Architecture Boundaries — Vertical-Slice Hexagonal (Ports & Adapters)
+    return `# Architecture Boundaries — Vertical-Slice Hexagonal + DDD
 
 1. Organize top-level folders by responsibility—never global \`src/domain/\`, \`src/infrastructure/\`, or \`src/ui/\`:
-   - \`src/layout/\` for global shell layout (add local \`ui/domain/infrastructure\` only if it owns global state/streams).
-   - Framework router (\`src/pages/\` in Astro, \`src/app/\` in Next.js, \`src/app/pages/\` in Angular) as thin route shells.
-   - \`src/components/pages/<page>/<section>/\` for page sections, each encapsulating its own \`ui/\`, \`domain/\`, and \`infrastructure/\` when needed.
-   - \`src/components/shared/<component>/\` for reusable UI components (flat or Atomic Design); default to pure UI without \`domain/\` or \`infrastructure/\` unless genuinely complex.
-   - \`src/shared/utils/\` for cross-page helpers and shared contracts.
-2. Inside any slice (\`<page>/<section>/\` or \`layout/\`), \`domain/\` MUST NOT import from \`infrastructure/\`, \`ui/\`, \`application/\`, or framework packages (${blueprint.framework}).
-3. \`infrastructure/\` implements Port interfaces defined in its slice's \`domain/ports/\`.
-4. \`ui/\` wires adapters in \`composition-root.ts\` and consumes \`domain/\` ports and entities—never import concrete adapters outside \`composition-root.ts\`.
-5. \`application/\` is OPTIONAL per slice: introduce it on-demand only when a section orchestrates multiple ports or complex client state, restricting its imports to \`domain/\`.
-6. UI dependency direction is strictly one-way: \`router -> components/pages/<page>/<section> -> components/shared -> shared/utils\`. Page sections MUST NOT import from other pages, and \`components/shared/\` MUST NEVER import from \`components/pages/\`.${angularDiNote}
+   - \`src/layout/\` for global shell layout (header, footer, sidebar, theme toggle).
+   - Framework router (\`src/pages/\` in Astro, \`src/app/\` in Next.js, \`src/app/app.component.ts\` in Angular) as thin route entrypoints.
+   - \`src/components/pages/<page>/<section>/\` for page sections encapsulating \`domain/\`, \`application/\`, \`infrastructure/\`, and \`ui/\`.
+   - \`src/components/shared/<component>/\` for reusable UI components (presentational by default); MUST NEVER import from \`components/pages/\`.
+   - \`src/shared/domain/\` for shared DDD primitives (\`ValueObject\`, \`InvalidArgumentError\`) and \`src/shared/utils/\` for framework-free helpers.
+2. Inside \`domain/\`, use Entities (\`fromPrimitives\`/\`toPrimitives\`), Value Objects, Criteria, and Repository Ports; MUST NOT import from \`application/\`, \`infrastructure/\`, \`ui/\`, or framework packages (${blueprint.framework}).
+3. \`application/\` contains single-purpose Use Cases (\`ItemsFinder\`, \`ItemsByCriteriaSearcher\`) injected with Domain Ports via constructor; imports ONLY \`domain/\` and \`shared/\`.
+4. \`infrastructure/\` implements Domain Ports (\`InMemoryItemRepository\`) and hydrates Entities from primitives.
+5. \`ui/\` wires adapters into Use Cases inside \`composition-root.ts\`; section components/pages MUST NEVER import \`infrastructure/\` outside \`composition-root.ts\`.
+6. UI dependency direction is strictly one-way: \`router -> layout / components/pages/<page>/<section>/ui -> components/shared -> shared/\`.${angularDiNote}
 
 These boundaries are enforced automatically by \`eslint.config.mjs\` (\`eslint-plugin-boundaries\` and \`no-restricted-imports\`).
 `;
@@ -37,36 +37,135 @@ These boundaries are enforced automatically by \`eslint.config.mjs\` (\`eslint-p
 `;
 }
 
-function buildStarterTest(blueprint: ArchitectureBlueprint): VirtualFile {
+function buildStarterTests(blueprint: ArchitectureBlueprint): readonly VirtualFile[] {
   if (blueprint.architecture === "hexagonal") {
-    return {
-      path: "tests/pages/home/items-overview.test.ts",
-      content: `import { describe, expect, it } from "vitest";
+    return [
+      {
+        path: "tests/pages/home/mothers/item.mother.ts",
+        content: `import {
+  Item,
+  type ItemPrimitives,
+} from "../../../../src/components/pages/home/items-overview/domain/entities/item";
+
+export class ItemMother {
+  static create(params?: Partial<ItemPrimitives>): Item {
+    return Item.fromPrimitives({
+      id: params?.id ?? "1",
+      title: params?.title ?? "Visible Item",
+      archived: params?.archived ?? false,
+      category: params?.category ?? "Workspace",
+      summary: params?.summary ?? "Starter item wired from vertical-slice domain port.",
+      price: params?.price ?? 49,
+      visual: params?.visual ?? "rest",
+    });
+  }
+
+  static archived(params?: Partial<ItemPrimitives>): Item {
+    return this.create({
+      ...params,
+      archived: true,
+    });
+  }
+}
+`,
+      },
+      {
+        path: "tests/pages/home/__mocks__/item-repository.mock.ts",
+        content: `import { expect, vi } from "vitest";
+import {
+  applyItemCriteria,
+  type ItemCriteria,
+} from "../../../../src/components/pages/home/items-overview/domain/criteria/item-criteria";
+import type { Item } from "../../../../src/components/pages/home/items-overview/domain/entities/item";
+import type { ItemRepository } from "../../../../src/components/pages/home/items-overview/domain/ports/item-repository.port";
+
+export class ItemRepositoryMock implements ItemRepository {
+  private readonly searchAllSpy = vi.fn();
+  private items: readonly Item[] = [];
+
+  returnOnSearchAll(items: readonly Item[]): void {
+    this.items = items;
+  }
+
+  async searchAll(): Promise<readonly Item[]> {
+    this.searchAllSpy();
+    return [...this.items];
+  }
+
+  async matching(criteria: ItemCriteria): Promise<readonly Item[]> {
+    return applyItemCriteria(this.items, criteria);
+  }
+
+  assertSearchAllCalled(): void {
+    expect(this.searchAllSpy).toHaveBeenCalledTimes(1);
+  }
+}
+`,
+      },
+      {
+        path: "tests/pages/home/items-finder.test.ts",
+        content: `import { describe, expect, it } from "vitest";
+import { ItemsFinder } from "../../../src/components/pages/home/items-overview/application/search-all/items-finder";
+import { ItemsByCriteriaSearcher } from "../../../src/components/pages/home/items-overview/application/search-by-criteria/items-by-criteria-searcher";
+import { ItemPriceInvalidError } from "../../../src/components/pages/home/items-overview/domain/value-objects/item-price";
+import { ItemTitleInvalidError } from "../../../src/components/pages/home/items-overview/domain/value-objects/item-title";
 import { InMemoryItemRepository } from "../../../src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository";
 import { createItemsOverviewContainer } from "../../../src/components/pages/home/items-overview/ui/composition-root";
 import { presentItemsOverview } from "../../../src/components/pages/home/items-overview/ui/items-overview.presenter";
+import { ItemRepositoryMock } from "./__mocks__/item-repository.mock";
+import { ItemMother } from "./mothers/item.mother";
 
-describe("Home items-overview section (vertical-slice hexagonal)", () => {
-  it("presents only non-archived domain items from the wired repository port", async () => {
-    const repository = new InMemoryItemRepository([
-      { id: "1", title: " Visible ", archived: false },
-      { id: "2", title: "Hidden", archived: true },
+describe("ItemsOverview slice (Hexagonal + DDD)", () => {
+  it("finds and presents only visible domain items via ItemsFinder and repository mock", async () => {
+    const repository = new ItemRepositoryMock();
+    repository.returnOnSearchAll([
+      ItemMother.create({ id: "1", title: " Visible ", price: 79 }),
+      ItemMother.archived({ id: "2", title: "Hidden" }),
     ]);
-    const { ports } = createItemsOverviewContainer(repository);
+    const finder = new ItemsFinder(repository);
 
-    const items = await ports.itemRepository.findAll();
+    const items = await finder.run();
     const cards = presentItemsOverview(items);
 
-    expect(cards).toEqual([{ id: "1", label: "Visible" }]);
+    repository.assertSearchAllCalled();
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.id).toBe("1");
+    expect(cards[0]?.label).toBe("Visible");
+    expect(cards[0]?.price).toBe(79);
+  });
+
+  it("filters and sorts visible items via ItemsByCriteriaSearcher and composition root", async () => {
+    const repository = new InMemoryItemRepository([
+      { id: "1", title: "Monitor Arm", archived: false, category: "Hardware", price: 140 },
+      { id: "2", title: "Desk Mat", archived: false, category: "Workspace", price: 45 },
+      { id: "3", title: "USB Hub", archived: false, category: "Hardware", price: 65 },
+    ]);
+    const { itemsSearcher } = createItemsOverviewContainer(repository);
+
+    const hardwareByPrice = await new ItemsByCriteriaSearcher(repository).run({
+      category: "Hardware",
+      sortBy: "price-asc",
+    });
+    const wiredResult = await itemsSearcher.run({ query: "usb" });
+
+    expect(hardwareByPrice.map((item) => item.id)).toEqual(["3", "1"]);
+    expect(wiredResult.map((item) => item.title.value)).toEqual(["USB Hub"]);
+  });
+
+  it("enforces Domain Value Object invariants", () => {
+    expect(() => ItemMother.create({ title: "   " })).toThrow(ItemTitleInvalidError);
+    expect(() => ItemMother.create({ price: -10 })).toThrow(ItemPriceInvalidError);
   });
 });
 `,
-    };
+      },
+    ];
   }
 
-  return {
-    path: "tests/features/catalog.service.test.ts",
-    content: `import { describe, expect, it } from "vitest";
+  return [
+    {
+      path: "tests/features/catalog.service.test.ts",
+      content: `import { describe, expect, it } from "vitest";
 import { listActiveCatalogItems } from "../../src/features/catalog";
 
 describe("listActiveCatalogItems", () => {
@@ -84,7 +183,8 @@ describe("listActiveCatalogItems", () => {
   });
 });
 `,
-  };
+    },
+  ];
 }
 
 export function generateStrictTddFiles(blueprint: ArchitectureBlueprint): GeneratorContribution {
@@ -220,7 +320,7 @@ afterEach(() => {
 });
 `,
       },
-      buildStarterTest(blueprint),
+      ...buildStarterTests(blueprint),
       {
         path: ".husky/pre-commit",
         executable: true,

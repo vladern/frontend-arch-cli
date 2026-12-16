@@ -66,11 +66,11 @@ const ARCHITECTURE_RECOMMENDATIONS: Record<
     value: "hexagonal",
     label: "Hexagonal Architecture (Ports & Adapters)",
     rationale:
-      "Encapsulates domain/, infrastructure/, and ui/ behind typed Ports & Adapters (with optional application/ on-demand) inside vertical page-section slices, keeping layout/, router, reusable components/shared/, and shared/utils/ cleanly separated.",
+      "Encapsulates domain/, application/ use cases, infrastructure/, and ui/ behind typed Ports & Adapters inside vertical page-section slices, keeping layout/, router, reusable components/shared/, and shared/{domain,utils}/ cleanly separated.",
     highlights: [
-      "Vertical slices: layout/, router, components/pages/<page>/<section>/{ui,domain,infrastructure}",
-      "Pure reusable components in components/shared/ and cross-page helpers in shared/utils/",
-      "Typed Port interfaces per slice with optional application/ for multi-port orchestration",
+      "Vertical slices: layout/, router, components/pages/<page>/<section>/{domain,application,infrastructure,ui}",
+      "Pure reusable UI in components/shared/ and shared DDD primitives in shared/{domain,utils}/",
+      "Typed Port interfaces and Entities with explicit application/ use cases (ItemsFinder, Criteria)",
     ],
   },
 };

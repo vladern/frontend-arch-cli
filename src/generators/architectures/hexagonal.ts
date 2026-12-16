@@ -1,11 +1,160 @@
 import type { ArchitectureBlueprint } from "../../engine/index.js";
+import {
+  STOREFRONT_SEED_ITEMS,
+  buildAngularStorefrontArtworkTemplate,
+  buildAstroStorefrontArtwork,
+  buildStorefrontArtworkJsx,
+} from "../styling/styles.js";
 import type { GeneratorContribution, VirtualFile } from "../types.js";
+
+function buildCartButtonIcon(jsx: boolean): string {
+  return jsx
+    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></svg>`
+    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>`;
+}
 
 function buildSharedItemCardFile(
   framework: ArchitectureBlueprint["framework"],
   styling: ArchitectureBlueprint["styling"],
+  productNature: ArchitectureBlueprint["productNature"],
 ): VirtualFile {
   const isTailwind = styling === "tailwind";
+
+  if (productNature === "saas") {
+    switch (framework) {
+      case "nextjs":
+        return {
+          path: "src/components/shared/item-card/item-card.tsx",
+          content: `import type { ItemCardProps } from "./item-card.model";
+
+export interface ItemCardViewProps extends ItemCardProps {
+  readonly onAddToCart?: (() => void) | undefined;
+}
+
+${buildStorefrontArtworkJsx()}
+
+export function ItemCard({
+  label,
+  category = "Workspace",
+  summary = "Modular hardware engineered for focused daily workflows.",
+  price = 49,
+  visual,
+  onAddToCart,
+}: ItemCardViewProps) {
+  return (
+    <li>
+      <article className="${isTailwind ? "fe-product-card rounded-xl border" : "fe-product-card"}">
+        <div className="fe-product-media" aria-hidden="true">
+          <span className="fe-card-badge">{category}</span>
+          <StorefrontArtwork visual={visual} />
+        </div>
+        <div className="fe-product-body">
+          <h3 className="fe-product-title">{label}</h3>
+          <p className="fe-muted fe-product-summary">{summary}</p>
+          <footer className="fe-product-footer">
+            <strong className="fe-price">\${price}</strong>
+            <button
+              type="button"
+              className="fe-btn fe-btn-cart"
+              onClick={onAddToCart}
+            >
+              ${buildCartButtonIcon(true)}
+              <span>Add to Cart</span>
+            </button>
+          </footer>
+        </div>
+      </article>
+    </li>
+  );
+}
+`,
+        };
+      case "astro":
+        return {
+          path: "src/components/shared/item-card/ItemCard.astro",
+          content: `---
+import type { ItemCardProps } from "./item-card.model";
+
+type Props = ItemCardProps;
+
+const {
+  id,
+  label,
+  category = "Workspace",
+  summary = "Modular hardware engineered for focused daily workflows.",
+  price = 49,
+  visual = "rest",
+} = Astro.props;
+---
+<li
+  data-product-item
+  data-index={id}
+  data-category={category}
+  data-label={label.toLowerCase()}
+  data-summary={summary.toLowerCase()}
+  data-price={String(price)}
+>
+  <article class="${isTailwind ? "fe-product-card rounded-xl border" : "fe-product-card"}">
+    <div class="fe-product-media" aria-hidden="true">
+      <span class="fe-card-badge">{category}</span>
+      ${buildAstroStorefrontArtwork("visual")}
+    </div>
+    <div class="fe-product-body">
+      <h3 class="fe-product-title">{label}</h3>
+      <p class="fe-muted fe-product-summary">{summary}</p>
+      <footer class="fe-product-footer">
+        <strong class="fe-price">\${price}</strong>
+        <button type="button" class="fe-btn fe-btn-cart" data-add-to-cart>
+          ${buildCartButtonIcon(false)}
+          <span>Add to Cart</span>
+        </button>
+      </footer>
+    </div>
+  </article>
+</li>
+`,
+        };
+      case "angular":
+        return {
+          path: "src/components/shared/item-card/item-card.component.ts",
+          content: `import { Component, input, output } from "@angular/core";
+import type { ItemCardProps } from "./item-card.model";
+
+@Component({
+  selector: "app-item-card",
+  standalone: true,
+  template: \`
+    <li>
+      <article class="${isTailwind ? "fe-product-card rounded-xl border" : "fe-product-card"}">
+        <div class="fe-product-media" aria-hidden="true">
+          <span class="fe-card-badge">{{ card().category ?? "Workspace" }}</span>
+          ${buildAngularStorefrontArtworkTemplate("card().visual")}
+        </div>
+        <div class="fe-product-body">
+          <h3 class="fe-product-title">{{ card().label }}</h3>
+          <p class="fe-muted fe-product-summary">
+            {{ card().summary ?? "Modular hardware engineered for focused daily workflows." }}
+          </p>
+          <footer class="fe-product-footer">
+            <strong class="fe-price">&#36;{{ card().price ?? 49 }}</strong>
+            <button type="button" class="fe-btn fe-btn-cart" (click)="addToCart.emit(card())">
+              ${buildCartButtonIcon(false)}
+              <span>Add to Cart</span>
+            </button>
+          </footer>
+        </div>
+      </article>
+    </li>
+  \`,
+})
+export class ItemCardComponent {
+  readonly card = input.required<ItemCardProps>();
+  readonly addToCart = output<ItemCardProps>();
+}
+`,
+        };
+    }
+  }
 
   switch (framework) {
     case "nextjs":
@@ -207,16 +356,24 @@ export function createLayoutShell(appTitle: string): LayoutShellConfig {
 export interface ItemCardProps {
   readonly id: string;
   readonly label: string;
+  readonly category?: string | undefined;
+  readonly summary?: string | undefined;
+  readonly price?: number | undefined;
+  readonly visual?: string | undefined;
 }
 `,
       },
-      buildSharedItemCardFile(blueprint.framework, blueprint.styling),
+      buildSharedItemCardFile(blueprint.framework, blueprint.styling, blueprint.productNature),
       {
         path: "src/components/pages/home/items-overview/domain/entities/item.ts",
         content: `export interface Item {
   readonly id: string;
   readonly title: string;
   readonly archived: boolean;
+  readonly category?: string | undefined;
+  readonly summary?: string | undefined;
+  readonly price?: number | undefined;
+  readonly visual?: string | undefined;
 }
 
 export function isVisibleItem(item: Item): boolean {
@@ -238,14 +395,30 @@ export interface ItemRepositoryPort {
         content: `import type { Item } from "../../domain/entities/item";
 import type { ItemRepositoryPort } from "../../domain/ports/item-repository.port";
 
+const DEFAULT_SEED: readonly Item[] = ${
+          blueprint.productNature === "saas"
+            ? JSON.stringify(
+                STOREFRONT_SEED_ITEMS.map((item) => ({
+                  id: item.id,
+                  title: item.title,
+                  archived: false,
+                  category: item.category,
+                  summary: item.summary,
+                  price: item.price,
+                  visual: item.visual,
+                })),
+                null,
+                2,
+              )
+            : `[
+  { id: "1", title: "Core Domain Item", archived: false },
+  { id: "2", title: "Port Adapter Item", archived: false },
+  { id: "3", title: "Boundary Rule Item", archived: false },
+]`
+        };
+
 export class InMemoryItemRepository implements ItemRepositoryPort {
-  constructor(
-    private readonly seed: readonly Item[] = [
-      { id: "1", title: "Core Domain Item", archived: false },
-      { id: "2", title: "Port Adapter Item", archived: false },
-      { id: "3", title: "Boundary Rule Item", archived: false },
-    ],
-  ) {}
+  constructor(private readonly seed: readonly Item[] = DEFAULT_SEED) {}
 
   async findAll(): Promise<readonly Item[]> {
     return [...this.seed];
@@ -263,6 +436,10 @@ export function presentItemsOverview(items: readonly Item[]): readonly ItemCardP
   return items.filter(isVisibleItem).map((item) => ({
     id: item.id,
     label: formatLabel(item.title),
+    ...(item.category !== undefined ? { category: item.category } : {}),
+    ...(item.summary !== undefined ? { summary: item.summary } : {}),
+    ...(item.price !== undefined ? { price: item.price } : {}),
+    ...(item.visual !== undefined ? { visual: item.visual } : {}),
   }));
 }
 `,

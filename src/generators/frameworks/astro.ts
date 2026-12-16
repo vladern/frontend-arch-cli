@@ -1,5 +1,5 @@
 import type { ArchitectureBlueprint } from "../../engine/index.js";
-import { fontsourcePackagesFor } from "../styling/styles.js";
+import { buildAstroStorefrontArtwork, fontsourcePackagesFor } from "../styling/styles.js";
 import type { GeneratorContribution } from "../types.js";
 
 const ASTRO_THEME_BUTTON =
@@ -350,29 +350,44 @@ function buildAstroBody(
   }
 
   const storefrontCards = isHexagonal
-    ? cardList
+    ? `{${itemsExpr}.map((card) => (
+        <ItemCard
+          id={card.id}
+          label={card.label}
+          category={card.category}
+          summary={card.summary}
+          price={card.price}
+          visual={card.visual}
+        />
+      ))}`
     : `{${itemsExpr}.map((item) => (
-        <li class="item-card">
-          <div class="fe-product-media" aria-hidden="true">
-            <span class="fe-card-badge">Starter</span>
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-              <path d="M3 9h18"></path>
-              <path d="M9 21V9"></path>
-            </svg>
-          </div>
-          <div class="fe-card-meta">
-            <strong>{item.name}</strong>
-            <span class="fe-pill fe-pill-accent">
-              <span class="fe-dot" aria-hidden="true"></span>
-              Active
-            </span>
-          </div>
-          <span class="fe-muted">Starter item wired from ${sourceLabel}.</span>
-          <div class="fe-card-meta">
-            <strong class="fe-price">$0.00</strong>
-            <button type="button" class="fe-btn fe-btn-primary">Add to Cart</button>
-          </div>
+        <li
+          data-product-item
+          data-index={item.id}
+          data-category={item.category ?? "Workspace"}
+          data-label={item.name.toLowerCase()}
+          data-summary={(item.summary ?? "").toLowerCase()}
+          data-price={String(item.price ?? 49)}
+        >
+          <article class="fe-product-card">
+            <div class="fe-product-media" aria-hidden="true">
+              <span class="fe-card-badge">{item.category ?? "Workspace"}</span>
+              ${buildAstroStorefrontArtwork("item.visual")}
+            </div>
+            <div class="fe-product-body">
+              <h3 class="fe-product-title">{item.name}</h3>
+              <p class="fe-muted fe-product-summary">
+                {item.summary ?? "Modular hardware engineered for focused daily workflows."}
+              </p>
+              <footer class="fe-product-footer">
+                <strong class="fe-price">\${item.price ?? 49}</strong>
+                <button type="button" class="fe-btn fe-btn-cart" data-add-to-cart>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
+                  <span>Add to Cart</span>
+                </button>
+              </footer>
+            </div>
+          </article>
         </li>
       ))}`;
 
@@ -384,17 +399,23 @@ function buildAstroBody(
     <nav class="fe-nav-links" aria-label="Storefront navigation">
       <a href="#catalog">Catalog</a>
       <a href="#categories">Categories</a>
-      <a href="#featured">Featured</a>
+      <a href="#featured">Deals</a>
     </nav>
+    <div class="fe-search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+      <input type="search" placeholder="Search products..." aria-label="Search products" data-store-search />
+      <kbd class="fe-kbd" aria-hidden="true">/</kbd>
+    </div>
     <div class="fe-actions">
-      <div class="fe-search-wrap">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-        <input type="search" placeholder="Search items..." aria-label="Search items" />
-        <kbd class="fe-kbd">/</kbd>
-      </div>
       ${ASTRO_THEME_BUTTON}
-      <button type="button" class="fe-btn">Account</button>
-      <button type="button" class="fe-btn fe-btn-primary">Cart (0)</button>
+      <button type="button" class="fe-icon-btn" aria-label="Account">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>
+      </button>
+      <button type="button" class="fe-cart-btn" aria-label="Shopping cart">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
+        <span>Cart</span>
+        <span class="fe-cart-count" data-cart-count aria-live="polite">0</span>
+      </button>
     </div>
   </header>
 
@@ -403,31 +424,41 @@ function buildAstroBody(
       <div>
         <span class="fe-pill fe-pill-accent">
           <span class="fe-dot" aria-hidden="true"></span>
-          Storefront Starter
+          Seasonal Release
         </span>
-        <h1>Featured Catalog</h1>
+        <h1>Curated workspace essentials ready to ship</h1>
         <p class="fe-muted">Wired to ${sourceLabel} with ${blueprint.themePreset} Light/Dark tokens and ${blueprint.fontPreset} typography.</p>
       </div>
-      <a href="#catalog" class="fe-btn fe-btn-primary">Browse Catalog →</a>
+      <a href="#catalog" class="fe-btn fe-btn-primary">Explore Deals →</a>
     </section>
 
     <div id="categories" class="fe-filter-bar">
-      <div class="fe-actions">
-        <span class="fe-pill fe-pill-accent">All</span>
-        <span class="fe-pill">Active</span>
-        <span class="fe-pill">Featured</span>
+      <div class="fe-actions" role="group" aria-label="Filter by category">
+        <button type="button" class="fe-chip is-active" data-category-chip="All" aria-pressed="true">All</button>
+        <button type="button" class="fe-chip" data-category-chip="Workspace" aria-pressed="false">Workspace</button>
+        <button type="button" class="fe-chip" data-category-chip="Hardware" aria-pressed="false">Hardware</button>
+        <button type="button" class="fe-chip" data-category-chip="Audio" aria-pressed="false">Audio</button>
       </div>
       <div class="fe-actions">
-        <span class="fe-muted">Showing {${itemsExpr}.length} items</span>
-        <select class="fe-select" aria-label="Sort items">
-          <option>Sort: Featured</option>
-          <option>Name: A-Z</option>
-        </select>
+        <span class="fe-muted" data-store-count aria-live="polite">Showing {${itemsExpr}.length} items</span>
+        <label class="fe-sort-label" for="fe-sort">
+          <span>Sort by:</span>
+          <select id="fe-sort" class="fe-select" data-store-sort>
+            <option value="featured">Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="name-asc">Name: A-Z</option>
+          </select>
+        </label>
       </div>
     </div>
 
     <section id="catalog">
-      <ul class="fe-grid">
+      <div class="fe-empty-state" data-store-empty hidden>
+        <p>No starter products matched your current filter.</p>
+        <button type="button" class="fe-btn" data-store-reset>Reset filters</button>
+      </div>
+      <ul class="fe-store-grid" data-store-grid>
         ${storefrontCards}
       </ul>
     </section>
@@ -437,40 +468,165 @@ function buildAstroBody(
     <div class="fe-container">
       <div class="fe-footer-grid">
         <div>
-          <strong>${titleExpr}</strong>
+          <strong>Shop</strong>
           <div class="fe-footer-list">
-            <a href="#catalog">All Items</a>
-            <a href="#categories">Categories</a>
+            <a href="#catalog">All Products</a>
+            <a href="#categories">Hardware</a>
+            <a href="#categories">Workspace</a>
+            <a href="#categories">Audio</a>
+          </div>
+        </div>
+        <div>
+          <strong>Customer Support</strong>
+          <div class="fe-footer-list">
+            <a href="#featured">Shipping &amp; Delivery</a>
+            <a href="#featured">Returns &amp; Warranty</a>
+            <a href="#catalog">Catalog Status</a>
           </div>
         </div>
         <div>
           <strong>Architecture</strong>
           <div class="fe-footer-list">
-            <span>${blueprint.architecture}</span>
-            <span>${blueprint.styling}</span>
-          </div>
-        </div>
-        <div>
-          <strong>Support</strong>
-          <div class="fe-footer-list">
-            <a href="#featured">Documentation</a>
-            <a href="#catalog">Starter Guide</a>
+            <span>Pattern: ${blueprint.architecture}</span>
+            <span>Styling: ${blueprint.styling}</span>
+            <span>Theme: ${blueprint.themePreset}</span>
           </div>
         </div>
         <div>
           <strong>Policies</strong>
           <div class="fe-footer-list">
-            <span>Privacy</span>
-            <span>Terms</span>
+            <span>Privacy Policy</span>
+            <span>Terms of Service</span>
+            <span>Accessibility</span>
           </div>
         </div>
       </div>
       <div class="fe-footer-bottom">
         <span>${titleExpr} · Storefront Starter</span>
-        <span>${sourceLabel}</span>
+        <div class="fe-badge-row">
+          <span class="fe-footer-badge">${blueprint.framework}</span>
+          <span class="fe-footer-badge">${blueprint.architecture}</span>
+          <span class="fe-footer-badge">${blueprint.styling}</span>
+          <span class="fe-footer-badge">${blueprint.themePreset}</span>
+        </div>
       </div>
     </div>
-  </footer>`;
+  </footer>
+
+  <script>
+    (() => {
+      const searchInput = document.querySelector("[data-store-search]");
+      const sortSelect = document.querySelector("[data-store-sort]");
+      const grid = document.querySelector("[data-store-grid]");
+      const countEl = document.querySelector("[data-store-count]");
+      const emptyEl = document.querySelector("[data-store-empty]");
+      const resetBtn = document.querySelector("[data-store-reset]");
+      const cartEl = document.querySelector("[data-cart-count]");
+      const chips = Array.from(document.querySelectorAll("[data-category-chip]"));
+      const items = grid ? Array.from(grid.querySelectorAll("[data-product-item]")) : [];
+
+      let activeCategory = "All";
+      let cartCount = 0;
+
+      const applyStoreState = () => {
+        const query = searchInput instanceof HTMLInputElement ? searchInput.value.trim().toLowerCase() : "";
+        const sortBy = sortSelect instanceof HTMLSelectElement ? sortSelect.value : "featured";
+        const sorted = [...items].sort((a, b) => {
+          if (sortBy === "price-asc") {
+            return Number(a.getAttribute("data-price") || 0) - Number(b.getAttribute("data-price") || 0);
+          }
+          if (sortBy === "price-desc") {
+            return Number(b.getAttribute("data-price") || 0) - Number(a.getAttribute("data-price") || 0);
+          }
+          if (sortBy === "name-asc") {
+            return (a.getAttribute("data-label") || "").localeCompare(b.getAttribute("data-label") || "");
+          }
+          return Number(a.getAttribute("data-index") || 0) - Number(b.getAttribute("data-index") || 0);
+        });
+
+        let visibleCount = 0;
+        for (const el of sorted) {
+          if (grid) {
+            grid.appendChild(el);
+          }
+          const cat = el.getAttribute("data-category") || "Workspace";
+          const label = el.getAttribute("data-label") || "";
+          const summary = el.getAttribute("data-summary") || "";
+          const matches =
+            (activeCategory === "All" || cat === activeCategory) &&
+            (!query || label.includes(query) || summary.includes(query));
+          if (matches) {
+            el.removeAttribute("hidden");
+            visibleCount += 1;
+          } else {
+            el.setAttribute("hidden", "");
+          }
+        }
+
+        if (countEl) {
+          countEl.textContent = "Showing " + String(visibleCount) + (visibleCount === 1 ? " item" : " items");
+        }
+        if (emptyEl && grid) {
+          if (visibleCount === 0) {
+            emptyEl.removeAttribute("hidden");
+            grid.setAttribute("hidden", "");
+          } else {
+            emptyEl.setAttribute("hidden", "");
+            grid.removeAttribute("hidden");
+          }
+        }
+      };
+
+      for (const chip of chips) {
+        chip.addEventListener("click", () => {
+          activeCategory = chip.getAttribute("data-category-chip") || "All";
+          for (const other of chips) {
+            const isSelected = other === chip;
+            other.classList.toggle("is-active", isSelected);
+            other.setAttribute("aria-pressed", String(isSelected));
+          }
+          applyStoreState();
+        });
+      }
+
+      searchInput?.addEventListener("input", applyStoreState);
+      sortSelect?.addEventListener("change", applyStoreState);
+      resetBtn?.addEventListener("click", () => {
+        if (searchInput instanceof HTMLInputElement) {
+          searchInput.value = "";
+        }
+        activeCategory = "All";
+        for (const chip of chips) {
+          const isAll = chip.getAttribute("data-category-chip") === "All";
+          chip.classList.toggle("is-active", isAll);
+          chip.setAttribute("aria-pressed", String(isAll));
+        }
+        applyStoreState();
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (
+          event.key === "/" &&
+          searchInput instanceof HTMLInputElement &&
+          document.activeElement?.tagName !== "INPUT" &&
+          document.activeElement?.tagName !== "TEXTAREA" &&
+          document.activeElement?.tagName !== "SELECT"
+        ) {
+          event.preventDefault();
+          searchInput.focus();
+        }
+      });
+
+      for (const button of document.querySelectorAll("[data-add-to-cart]")) {
+        button.addEventListener("click", () => {
+          cartCount += 1;
+          if (cartEl) {
+            cartEl.textContent = String(cartCount);
+          }
+        });
+      }
+    })();
+  </script>`;
 }
 
 function buildAstroIndexPage(blueprint: ArchitectureBlueprint): string {

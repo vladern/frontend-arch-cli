@@ -1,6 +1,29 @@
+import type { ArchitectureBlueprint } from "../../engine/index.js";
+import { STOREFRONT_SEED_ITEMS } from "../styling/styles.js";
 import type { GeneratorContribution } from "../types.js";
 
-export function generateModularFiles(): GeneratorContribution {
+export function generateModularFiles(blueprint: ArchitectureBlueprint): GeneratorContribution {
+  const defaultItems =
+    blueprint.productNature === "saas"
+      ? JSON.stringify(
+          STOREFRONT_SEED_ITEMS.map((item) => ({
+            id: item.id,
+            name: item.title,
+            active: true,
+            category: item.category,
+            summary: item.summary,
+            price: item.price,
+            visual: item.visual,
+          })),
+          null,
+          2,
+        )
+      : `[
+  { id: "item-1", name: "Core Module", active: true },
+  { id: "item-2", name: "Layout Shell", active: true },
+  { id: "item-3", name: "Theme Tokens", active: true },
+]`;
+
   return {
     files: [
       {
@@ -29,6 +52,10 @@ export function err<E>(error: E): Result<never, E> {
   readonly id: string;
   readonly name: string;
   readonly active: boolean;
+  readonly category?: string | undefined;
+  readonly summary?: string | undefined;
+  readonly price?: number | undefined;
+  readonly visual?: string | undefined;
 }
 `,
       },
@@ -37,11 +64,7 @@ export function err<E>(error: E): Result<never, E> {
         content: `import { ok, type Result } from "../../shared";
 import type { CatalogItem } from "./model";
 
-const DEFAULT_ITEMS: readonly CatalogItem[] = [
-  { id: "item-1", name: "Core Module", active: true },
-  { id: "item-2", name: "Layout Shell", active: true },
-  { id: "item-3", name: "Theme Tokens", active: true },
-];
+const DEFAULT_ITEMS: readonly CatalogItem[] = ${defaultItems};
 
 export function listActiveCatalogItems(
   items: readonly CatalogItem[] = DEFAULT_ITEMS,

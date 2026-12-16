@@ -1,4 +1,5 @@
 import type { ArchitectureBlueprint } from "../../engine/index.js";
+import { buildStorefrontArtworkJsx } from "../styling/styles.js";
 import type { GeneratorContribution } from "../types.js";
 
 const THEME_BOOTSTRAP_SCRIPT =
@@ -574,7 +575,351 @@ function buildNextjsMarkup(
   );`;
 }
 
+function buildNextjsStorefrontShell(blueprint: ArchitectureBlueprint): string {
+  const isHexagonal = blueprint.architecture === "hexagonal";
+  const initial = blueprint.projectName.slice(0, 1).toUpperCase();
+  const sourceLabel = isHexagonal
+    ? "src/components/pages/home/items-overview"
+    : "src/features/catalog";
+
+  const itemImport = isHexagonal
+    ? `import { ItemCard } from "../components/shared/item-card/item-card";
+import type { ItemCardProps } from "../components/shared/item-card/item-card.model";`
+    : `export interface StorefrontItem {
+  readonly id: string;
+  readonly label: string;
+  readonly category?: string | undefined;
+  readonly summary?: string | undefined;
+  readonly price?: number | undefined;
+  readonly visual?: string | undefined;
+}
+
+${buildStorefrontArtworkJsx()}`;
+
+  const itemType = isHexagonal ? "ItemCardProps" : "StorefrontItem";
+  const gridItemsJsx = isHexagonal
+    ? `{filtered.map((item) => (
+                <ItemCard
+                  key={item.id}
+                  {...item}
+                  onAddToCart={() => setCartCount((count) => count + 1)}
+                />
+              ))}`
+    : `{filtered.map((item) => (
+                <li key={item.id}>
+                  <article className="fe-product-card">
+                    <div className="fe-product-media" aria-hidden="true">
+                      <span className="fe-card-badge">{item.category ?? "Workspace"}</span>
+                      <StorefrontArtwork visual={item.visual} />
+                    </div>
+                    <div className="fe-product-body">
+                      <h3 className="fe-product-title">{item.label}</h3>
+                      <p className="fe-muted fe-product-summary">
+                        {item.summary ?? "Modular hardware engineered for focused daily workflows."}
+                      </p>
+                      <footer className="fe-product-footer">
+                        <strong className="fe-price">\${item.price ?? 49}</strong>
+                        <button
+                          type="button"
+                          className="fe-btn fe-btn-cart"
+                          onClick={() => setCartCount((count) => count + 1)}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <circle cx="8" cy="21" r="1" />
+                            <circle cx="19" cy="21" r="1" />
+                            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                          </svg>
+                          <span>Add to Cart</span>
+                        </button>
+                      </footer>
+                    </div>
+                  </article>
+                </li>
+              ))}`;
+
+  return `"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ThemeToggle } from "./theme-toggle";
+${itemImport}
+
+type SortOption = "featured" | "price-asc" | "price-desc" | "name-asc";
+const CATEGORIES = ["All", "Workspace", "Hardware", "Audio"] as const;
+
+export function StorefrontShell({
+  title,
+  items,
+}: {
+  readonly title: string;
+  readonly items: readonly ${itemType}[];
+}) {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("All");
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [cartCount, setCartCount] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.key === "/" &&
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement) &&
+        !(event.target instanceof HTMLSelectElement)
+      ) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    const visible = items.filter((item) => {
+      const matchesCategory = category === "All" || (item.category ?? "Workspace") === category;
+      if (!matchesCategory) {
+        return false;
+      }
+      if (!normalized) {
+        return true;
+      }
+      return (
+        item.label.toLowerCase().includes(normalized) ||
+        (item.summary ?? "").toLowerCase().includes(normalized)
+      );
+    });
+
+    const sorted = [...visible];
+    switch (sortBy) {
+      case "price-asc":
+        sorted.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
+        break;
+      case "price-desc":
+        sorted.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+        break;
+      case "name-asc":
+        sorted.sort((a, b) => a.label.localeCompare(b.label));
+        break;
+      case "featured":
+        break;
+    }
+    return sorted;
+  }, [category, items, query, sortBy]);
+
+  return (
+    <div>
+      <header className="fe-store-header">
+        <div className="fe-brand">
+          <span className="fe-brand-mark" aria-hidden="true">${initial}</span>
+          <span>{title}</span>
+        </div>
+        <nav className="fe-nav-links" aria-label="Storefront navigation">
+          <a href="#catalog">Catalog</a>
+          <a href="#categories">Categories</a>
+          <a href="#featured">Deals</a>
+        </nav>
+        <div className="fe-search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search products..."
+            aria-label="Search products"
+          />
+          <kbd className="fe-kbd" aria-hidden="true">/</kbd>
+        </div>
+        <div className="fe-actions">
+          <ThemeToggle />
+          <button type="button" className="fe-icon-btn" aria-label="Account">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M20 21a8 8 0 0 0-16 0" />
+            </svg>
+          </button>
+          <button type="button" className="fe-cart-btn" aria-label={\`Shopping cart with \${cartCount} items\`}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span>Cart</span>
+            <span className="fe-cart-count" aria-live="polite">{cartCount}</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" className="fe-container">
+        <section id="featured" className="fe-banner">
+          <div>
+            <span className="fe-pill fe-pill-accent">
+              <span className="fe-dot" aria-hidden="true" />
+              Seasonal Release
+            </span>
+            <h1>Curated workspace essentials ready to ship</h1>
+            <p className="fe-muted">
+              Wired to ${sourceLabel} with ${blueprint.themePreset} Light/Dark tokens and ${blueprint.fontPreset} typography.
+            </p>
+          </div>
+          <a href="#catalog" className="fe-btn fe-btn-primary">Explore Deals →</a>
+        </section>
+
+        <div id="categories" className="fe-filter-bar">
+          <div className="fe-actions" role="group" aria-label="Filter by category">
+            {CATEGORIES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={category === item ? "fe-chip is-active" : "fe-chip"}
+                aria-pressed={category === item}
+                onClick={() => setCategory(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <div className="fe-actions">
+            <span className="fe-muted" aria-live="polite">
+              Showing {filtered.length} {filtered.length === 1 ? "item" : "items"}
+            </span>
+            <label className="fe-sort-label" htmlFor="fe-sort">
+              <span>Sort by:</span>
+              <select
+                id="fe-sort"
+                className="fe-select"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SortOption)}
+              >
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="name-asc">Name: A-Z</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <section id="catalog">
+          {filtered.length === 0 ? (
+            <div className="fe-empty-state">
+              <p>No starter products matched your current filter.</p>
+              <button
+                type="button"
+                className="fe-btn"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("All");
+                }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <ul className="fe-store-grid">
+              ${gridItemsJsx}
+            </ul>
+          )}
+        </section>
+      </main>
+
+      <footer className="fe-footer">
+        <div className="fe-container">
+          <div className="fe-footer-grid">
+            <div>
+              <strong>Shop</strong>
+              <div className="fe-footer-list">
+                <a href="#catalog">All Products</a>
+                <a href="#categories">Hardware</a>
+                <a href="#categories">Workspace</a>
+                <a href="#categories">Audio</a>
+              </div>
+            </div>
+            <div>
+              <strong>Customer Support</strong>
+              <div className="fe-footer-list">
+                <a href="#featured">Shipping &amp; Delivery</a>
+                <a href="#featured">Returns &amp; Warranty</a>
+                <a href="#catalog">Catalog Status</a>
+              </div>
+            </div>
+            <div>
+              <strong>Architecture</strong>
+              <div className="fe-footer-list">
+                <span>Pattern: ${blueprint.architecture}</span>
+                <span>Styling: ${blueprint.styling}</span>
+                <span>Theme: ${blueprint.themePreset}</span>
+              </div>
+            </div>
+            <div>
+              <strong>Policies</strong>
+              <div className="fe-footer-list">
+                <span>Privacy Policy</span>
+                <span>Terms of Service</span>
+                <span>Accessibility</span>
+              </div>
+            </div>
+          </div>
+          <div className="fe-footer-bottom">
+            <span>{title} · Storefront Starter</span>
+            <div className="fe-badge-row">
+              <span className="fe-footer-badge">${blueprint.framework}</span>
+              <span className="fe-footer-badge">${blueprint.architecture}</span>
+              <span className="fe-footer-badge">${blueprint.styling}</span>
+              <span className="fe-footer-badge">${blueprint.themePreset}</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+`;
+}
+
 function buildHomePageContent(blueprint: ArchitectureBlueprint): string {
+  if (blueprint.productNature === "saas") {
+    if (blueprint.architecture === "hexagonal") {
+      return `import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root";
+import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter";
+import { createLayoutShell } from "../layout/shell";
+import { StorefrontShell } from "./storefront-shell";
+
+export default async function HomePage() {
+  const shell = createLayoutShell("${blueprint.projectName}");
+  const { ports } = createItemsOverviewContainer();
+  const items = await ports.itemRepository.findAll();
+  const cards = presentItemsOverview(items);
+
+  return <StorefrontShell title={shell.appTitle} items={cards} />;
+}
+`;
+    }
+
+    return `import { listActiveCatalogItems } from "../features/catalog";
+import { StorefrontShell } from "./storefront-shell";
+
+export default function HomePage() {
+  const result = listActiveCatalogItems();
+  const items = (result.ok ? result.value : []).map((item) => ({
+    id: item.id,
+    label: item.name,
+    ...(item.category !== undefined ? { category: item.category } : {}),
+    ...(item.summary !== undefined ? { summary: item.summary } : {}),
+    ...(item.price !== undefined ? { price: item.price } : {}),
+    ...(item.visual !== undefined ? { visual: item.visual } : {}),
+  }));
+
+  return <StorefrontShell title="${blueprint.projectName}" items={items} />;
+}
+`;
+  }
+
   if (blueprint.architecture === "hexagonal") {
     return `import { createItemsOverviewContainer } from "../components/pages/home/items-overview/ui/composition-root";
 import { presentItemsOverview } from "../components/pages/home/items-overview/ui/items-overview.presenter";
@@ -767,6 +1112,14 @@ export default function AppError({
         path: "src/app/page.tsx",
         content: buildHomePageContent(blueprint),
       },
+      ...(blueprint.productNature === "saas"
+        ? [
+            {
+              path: "src/app/storefront-shell.tsx",
+              content: buildNextjsStorefrontShell(blueprint),
+            },
+          ]
+        : []),
     ],
   };
 }

@@ -194,7 +194,7 @@ function selectFrameworkContribution(blueprint: ArchitectureBlueprint): Generato
 function selectArchitectureContribution(blueprint: ArchitectureBlueprint): GeneratorContribution {
   switch (blueprint.architecture) {
     case "modular":
-      return generateModularFiles();
+      return generateModularFiles(blueprint);
     case "hexagonal":
       return generateHexagonalFiles(blueprint);
   }

@@ -525,7 +525,8 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(nextHexPage).toContain("createLayoutShell");
     expect(nextHexPage).toContain("createItemsOverviewContainer");
     expect(nextHexPage).toContain("presentItemsOverview");
-    expect(nextHexPage).toContain("ItemCard");
+    expect(nextHexPage).toContain("StorefrontShell");
+    expect(getFile(nextHex.files, "src/app/storefront-shell.tsx")).toContain("ItemCard");
     expect(filePaths(nextHex.files)).toContain("src/components/shared/item-card/item-card.tsx");
 
     const angularHex = composeBlueprint(
@@ -647,11 +648,17 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "strict-tdd",
       }),
     );
-    const saasNext = getFile(saas.files, "src/app/page.tsx");
-    expect(saasNext).toContain("fe-store-header");
-    expect(saasNext).toContain("Cart");
-    expect(saasNext).toContain("fe-filter-bar");
-    expect(saasNext).toContain("fe-footer");
+    const saasPage = getFile(saas.files, "src/app/page.tsx");
+    expect(saasPage).toContain("StorefrontShell");
+    const saasShell = getFile(saas.files, "src/app/storefront-shell.tsx");
+    expect(saasShell).toContain("fe-store-header");
+    expect(saasShell).toContain("Cart");
+    expect(saasShell).toContain("fe-filter-bar");
+    expect(saasShell).toContain("fe-chip");
+    expect(saasShell).toContain("fe-footer");
+    expect(getFile(saas.files, "src/components/shared/item-card/item-card.tsx")).toContain(
+      "fe-product-card",
+    );
 
     const enterprise = composeBlueprint(
       createBlueprint({
@@ -948,7 +955,7 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(getFile(nextSaas.files, "public/robots.txt")).toContain("Allow: /");
     expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('icon: "/favicon.svg"');
     expect(getFile(nextSaas.files, "src/app/layout.tsx")).toContain('href="#main-content"');
-    expect(getFile(nextSaas.files, "src/app/page.tsx")).toContain('id="main-content"');
+    expect(getFile(nextSaas.files, "src/app/storefront-shell.tsx")).toContain('id="main-content"');
     expect(getFile(nextSaas.files, "src/app/not-found.tsx")).toContain('id="main-content"');
     expect(getFile(nextSaas.files, "src/app/error.tsx")).toContain('"use client"');
     const nextCss = getFile(nextSaas.files, "src/app/globals.css");
@@ -1016,6 +1023,11 @@ describe("Generators — Pure Virtual File Composer", () => {
     expect(astroCss).toContain(".fe-cta-banner");
     expect(astroCss).toContain(".fe-hero-section");
     expect(astroCss).toContain(".fe-product-media");
+    expect(astroCss).toContain(".fe-product-card");
+    expect(astroCss).toContain(".fe-product-body");
+    expect(astroCss).toContain(".fe-product-footer");
+    expect(astroCss).toContain(".fe-chip");
+    expect(astroCss).toContain("appearance: base-select");
     expect(astroCss).toContain(".fe-kpi-grid");
 
     const nextSaas = composeBlueprint(
@@ -1032,12 +1044,24 @@ describe("Generators — Pure Virtual File Composer", () => {
       'aria-label="Toggle color theme"',
     );
     expect(getFile(nextSaas.files, "src/app/theme-toggle.tsx")).toContain("fe-sr-only");
-    const nextPage = getFile(nextSaas.files, "src/app/page.tsx");
-    expect(nextPage).toContain("fe-store-header");
-    expect(nextPage).toContain("fe-banner");
-    expect(nextPage).toContain("fe-filter-bar");
-    expect(nextPage).toContain("Cart");
-    expect(nextPage).toContain("fe-footer-bottom");
+    const nextShell = getFile(nextSaas.files, "src/app/storefront-shell.tsx");
+    expect(nextShell).toContain("fe-store-header");
+    expect(nextShell).toContain("fe-banner");
+    expect(nextShell).toContain("fe-filter-bar");
+    expect(nextShell).toContain("fe-chip");
+    expect(nextShell).toContain("Cart");
+    expect(nextShell).toContain("fe-footer-bottom");
+    const nextRepo = getFile(
+      nextSaas.files,
+      "src/components/pages/home/items-overview/infrastructure/adapters/in-memory-item.repository.ts",
+    );
+    expect(nextRepo).toContain("Minimal Desk Lamp");
+    expect(nextRepo).toContain("Studio Mechanical Keyboard");
+    expect(nextRepo).toContain("Ergonomic Wrist Rest");
+    const nextItemCard = getFile(nextSaas.files, "src/components/shared/item-card/item-card.tsx");
+    expect(nextItemCard).toContain("fe-product-card");
+    expect(nextItemCard).toContain("fe-product-media");
+    expect(nextItemCard).toContain("Add to Cart");
 
     const nextModularSaas = composeBlueprint(
       createBlueprint({
@@ -1047,7 +1071,40 @@ describe("Generators — Pure Virtual File Composer", () => {
         agenticMode: "low-token",
       }),
     );
-    expect(getFile(nextModularSaas.files, "src/app/page.tsx")).toContain("fe-product-media");
+    expect(getFile(nextModularSaas.files, "src/app/storefront-shell.tsx")).toContain(
+      "fe-product-media",
+    );
+    expect(getFile(nextModularSaas.files, "src/features/catalog/service.ts")).toContain(
+      "Minimal Desk Lamp",
+    );
+
+    const astroSaasHex = composeBlueprint(
+      createBlueprint({
+        projectName: "astro-store-hex",
+        productNature: "saas",
+        frameworkOverride: "astro",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(getFile(astroSaasHex.files, "src/components/shared/item-card/ItemCard.astro")).toContain(
+      "fe-product-card",
+    );
+    expect(getFile(astroSaasHex.files, "src/pages/index.astro")).toContain("data-store-grid");
+
+    const angularSaasHex = composeBlueprint(
+      createBlueprint({
+        projectName: "ng-store-hex",
+        productNature: "saas",
+        frameworkOverride: "angular",
+        domainComplexity: "complex",
+        agenticMode: "strict-tdd",
+      }),
+    );
+    expect(
+      getFile(angularSaasHex.files, "src/components/shared/item-card/item-card.component.ts"),
+    ).toContain("fe-product-card");
+    expect(getFile(angularSaasHex.files, "src/app/app.component.ts")).toContain("filteredCards");
 
     const angularEnterprise = composeBlueprint(
       createBlueprint({

@@ -1,5 +1,5 @@
 import type { ArchitectureBlueprint } from "../../engine/index.js";
-import { fontsourcePackagesFor } from "../styling/styles.js";
+import { buildAngularStorefrontArtworkTemplate, fontsourcePackagesFor } from "../styling/styles.js";
 import type { GeneratorContribution } from "../types.js";
 
 const ANGULAR_THEME_BUTTON =
@@ -349,32 +349,40 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
     </div>`;
   }
 
+  const visibleSignal =
+    blueprint.productNature === "saas"
+      ? isHexagonal
+        ? "filteredCards()"
+        : "filteredItems()"
+      : listSignal;
+
   const storefrontCards = isHexagonal
-    ? cardLoop
-    : `@for (item of items(); track item.id) {
-          <li class="item-card">
-            <div class="fe-product-media" aria-hidden="true">
-              <span class="fe-card-badge">Starter</span>
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-                <path d="M3 9h18"></path>
-                <path d="M9 21V9"></path>
-              </svg>
-            </div>
-            <div class="fe-card-meta">
-              <strong>{{ item.name }}</strong>
-              <span class="fe-pill fe-pill-accent">
-                <span class="fe-dot" aria-hidden="true"></span>
-                Active
-              </span>
-            </div>
-            <span class="fe-muted">Starter item wired from ${sourceLabel}.</span>
-            <div class="fe-card-meta">
-              <strong class="fe-price">$0.00</strong>
-              <button type="button" class="fe-btn fe-btn-primary">Add to Cart</button>
-            </div>
-          </li>
-        }`;
+    ? `@for (card of filteredCards(); track card.id) {
+            <app-item-card [card]="card" (addToCart)="addToCart()" />
+          }`
+    : `@for (item of filteredItems(); track item.id) {
+            <li>
+              <article class="fe-product-card">
+                <div class="fe-product-media" aria-hidden="true">
+                  <span class="fe-card-badge">{{ item.category ?? "Workspace" }}</span>
+                  ${buildAngularStorefrontArtworkTemplate("item.visual")}
+                </div>
+                <div class="fe-product-body">
+                  <h3 class="fe-product-title">{{ item.name }}</h3>
+                  <p class="fe-muted fe-product-summary">
+                    {{ item.summary ?? "Modular hardware engineered for focused daily workflows." }}
+                  </p>
+                  <footer class="fe-product-footer">
+                    <strong class="fe-price">&#36;{{ item.price ?? 49 }}</strong>
+                    <button type="button" class="fe-btn fe-btn-cart" (click)="addToCart()">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
+                      <span>Add to Cart</span>
+                    </button>
+                  </footer>
+                </div>
+              </article>
+            </li>
+          }`;
 
   return `<a href="#main-content" class="fe-skip-link">Skip to main content</a>
   <header class="fe-store-header">
@@ -385,17 +393,29 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
       <nav class="fe-nav-links" aria-label="Storefront navigation">
         <a href="#catalog">Catalog</a>
         <a href="#categories">Categories</a>
-        <a href="#featured">Featured</a>
+        <a href="#featured">Deals</a>
       </nav>
+      <div class="fe-search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <input
+          type="search"
+          [value]="query()"
+          (input)="onSearch($event)"
+          placeholder="Search products..."
+          aria-label="Search products"
+        />
+        <kbd class="fe-kbd" aria-hidden="true">/</kbd>
+      </div>
       <div class="fe-actions">
-        <div class="fe-search-wrap">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-          <input type="search" placeholder="Search items..." aria-label="Search items" />
-          <kbd class="fe-kbd">/</kbd>
-        </div>
         ${ANGULAR_THEME_BUTTON}
-        <button type="button" class="fe-btn">Account</button>
-        <button type="button" class="fe-btn fe-btn-primary">Cart (0)</button>
+        <button type="button" class="fe-icon-btn" aria-label="Account">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>
+        </button>
+        <button type="button" class="fe-cart-btn" [attr.aria-label]="'Shopping cart with ' + cartCount() + ' items'">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>
+          <span>Cart</span>
+          <span class="fe-cart-count" aria-live="polite">{{ cartCount() }}</span>
+        </button>
       </div>
     </header>
 
@@ -404,33 +424,55 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
         <div>
           <span class="fe-pill fe-pill-accent">
             <span class="fe-dot" aria-hidden="true"></span>
-            Storefront Starter
+            Seasonal Release
           </span>
-          <h1>Featured Catalog</h1>
+          <h1>Curated workspace essentials ready to ship</h1>
           <p class="fe-muted">Wired to ${sourceLabel} with ${blueprint.themePreset} Light/Dark tokens and ${blueprint.fontPreset} typography.</p>
         </div>
-        <a href="#catalog" class="fe-btn fe-btn-primary">Browse Catalog →</a>
+        <a href="#catalog" class="fe-btn fe-btn-primary">Explore Deals →</a>
       </section>
 
       <div id="categories" class="fe-filter-bar">
-        <div class="fe-actions">
-          <span class="fe-pill fe-pill-accent">All</span>
-          <span class="fe-pill">Active</span>
-          <span class="fe-pill">Featured</span>
+        <div class="fe-actions" role="group" aria-label="Filter by category">
+          @for (cat of categories; track cat) {
+            <button
+              type="button"
+              class="fe-chip"
+              [class.is-active]="selectedCategory() === cat"
+              [attr.aria-pressed]="selectedCategory() === cat"
+              (click)="setCategory(cat)"
+            >
+              {{ cat }}
+            </button>
+          }
         </div>
         <div class="fe-actions">
-          <span class="fe-muted">Showing {{ ${listSignal}.length }} items</span>
-          <select class="fe-select" aria-label="Sort items">
-            <option>Sort: Featured</option>
-            <option>Name: A-Z</option>
-          </select>
+          <span class="fe-muted" aria-live="polite">
+            Showing {{ ${visibleSignal}.length }} {{ ${visibleSignal}.length === 1 ? "item" : "items" }}
+          </span>
+          <label class="fe-sort-label" for="fe-sort">
+            <span>Sort by:</span>
+            <select id="fe-sort" class="fe-select" [value]="sortBy()" (change)="onSortChange($event)">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="name-asc">Name: A-Z</option>
+            </select>
+          </label>
         </div>
       </div>
 
       <section id="catalog">
-        <ul class="fe-grid">
-          ${storefrontCards}
-        </ul>
+        @if (${visibleSignal}.length === 0) {
+          <div class="fe-empty-state">
+            <p>No starter products matched your current filter.</p>
+            <button type="button" class="fe-btn" (click)="resetFilters()">Reset filters</button>
+          </div>
+        } @else {
+          <ul class="fe-store-grid">
+            ${storefrontCards}
+          </ul>
+        }
       </section>
     </main>
 
@@ -438,37 +480,47 @@ function buildAngularTemplate(blueprint: ArchitectureBlueprint, isHexagonal: boo
       <div class="fe-container">
         <div class="fe-footer-grid">
           <div>
-            <strong>{{ title() }}</strong>
+            <strong>Shop</strong>
             <div class="fe-footer-list">
-              <a href="#catalog">All Items</a>
-              <a href="#categories">Categories</a>
+              <a href="#catalog">All Products</a>
+              <a href="#categories">Hardware</a>
+              <a href="#categories">Workspace</a>
+              <a href="#categories">Audio</a>
+            </div>
+          </div>
+          <div>
+            <strong>Customer Support</strong>
+            <div class="fe-footer-list">
+              <a href="#featured">Shipping &amp; Delivery</a>
+              <a href="#featured">Returns &amp; Warranty</a>
+              <a href="#catalog">Catalog Status</a>
             </div>
           </div>
           <div>
             <strong>Architecture</strong>
             <div class="fe-footer-list">
-              <span>${blueprint.architecture}</span>
-              <span>${blueprint.styling}</span>
-            </div>
-          </div>
-          <div>
-            <strong>Support</strong>
-            <div class="fe-footer-list">
-              <a href="#featured">Documentation</a>
-              <a href="#catalog">Starter Guide</a>
+              <span>Pattern: ${blueprint.architecture}</span>
+              <span>Styling: ${blueprint.styling}</span>
+              <span>Theme: ${blueprint.themePreset}</span>
             </div>
           </div>
           <div>
             <strong>Policies</strong>
             <div class="fe-footer-list">
-              <span>Privacy</span>
-              <span>Terms</span>
+              <span>Privacy Policy</span>
+              <span>Terms of Service</span>
+              <span>Accessibility</span>
             </div>
           </div>
         </div>
         <div class="fe-footer-bottom">
           <span>{{ title() }} · Storefront Starter</span>
-          <span>${sourceLabel}</span>
+          <div class="fe-badge-row">
+            <span class="fe-footer-badge">${blueprint.framework}</span>
+            <span class="fe-footer-badge">${blueprint.architecture}</span>
+            <span class="fe-footer-badge">${blueprint.styling}</span>
+            <span class="fe-footer-badge">${blueprint.themePreset}</span>
+          </div>
         </div>
       </div>
     </footer>`;
@@ -499,8 +551,77 @@ function buildAngularAppComponent(blueprint: ArchitectureBlueprint): string {
     }
   }`;
 
+  const isSaas = blueprint.productNature === "saas";
+  const storefrontHexState = isSaas
+    ? `
+  readonly categories = ["All", "Workspace", "Hardware", "Audio"] as const;
+  readonly query = signal("");
+  readonly selectedCategory = signal("All");
+  readonly sortBy = signal<"featured" | "price-asc" | "price-desc" | "name-asc">("featured");
+  readonly cartCount = signal(0);
+  readonly filteredCards = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const cat = this.selectedCategory();
+    const visible = this.cards().filter((item) => {
+      const matchCat = cat === "All" || (item.category ?? "Workspace") === cat;
+      if (!matchCat) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return item.label.toLowerCase().includes(q) || (item.summary ?? "").toLowerCase().includes(q);
+    });
+    const sorted = [...visible];
+    switch (this.sortBy()) {
+      case "price-asc":
+        sorted.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
+        break;
+      case "price-desc":
+        sorted.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+        break;
+      case "name-asc":
+        sorted.sort((a, b) => a.label.localeCompare(b.label));
+        break;
+      case "featured":
+        break;
+    }
+    return sorted;
+  });
+
+  setCategory(category: string): void {
+    this.selectedCategory.set(category);
+  }
+
+  onSearch(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.query.set(target?.value ?? "");
+  }
+
+  onSortChange(event: Event): void {
+    const target = event.target as HTMLSelectElement | null;
+    this.sortBy.set((target?.value as "featured" | "price-asc" | "price-desc" | "name-asc") ?? "featured");
+  }
+
+  resetFilters(): void {
+    this.query.set("");
+    this.selectedCategory.set("All");
+  }
+
+  addToCart(): void {
+    this.cartCount.update((c) => c + 1);
+  }`
+    : "";
+
+  const storefrontModState = isSaas
+    ? storefrontHexState
+        .replace("filteredCards", "filteredItems")
+        .replace("this.cards()", "this.items()")
+        .replaceAll("item.label", "item.name")
+    : "";
+
   if (blueprint.architecture === "hexagonal") {
-    return `import { Component, type OnInit, inject, signal } from "@angular/core";
+    return `import { Component, ${isSaas ? "computed, " : ""}inject, signal, type OnInit } from "@angular/core";
 import {
   ITEM_REPOSITORY,
   provideItemsOverview,
@@ -527,7 +648,7 @@ export class AppComponent implements OnInit {
 
   readonly title = signal(this.shell.appTitle);
   readonly cards = signal<readonly ItemCardProps[]>([]);
-${themeMethods}
+${themeMethods}${storefrontHexState}
 
   async ngOnInit(): Promise<void> {
     const items = await this.itemRepository.findAll();
@@ -537,7 +658,7 @@ ${themeMethods}
 `;
   }
 
-  return `import { Component, signal } from "@angular/core";
+  return `import { Component, ${isSaas ? "computed, " : ""}signal } from "@angular/core";
 import { type CatalogItem, listActiveCatalogItems } from "../features/catalog";
 
 ${themeHelper}
@@ -557,7 +678,7 @@ export class AppComponent {
       return result.ok ? result.value : [];
     })(),
   );
-${themeMethods}
+${themeMethods}${storefrontModState}
 }
 `;
 }

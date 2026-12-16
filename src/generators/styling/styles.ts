@@ -10,6 +10,176 @@ import type { GeneratorContribution, PackageContribution, VirtualFile } from "..
 const SYSTEM_SANS_STACK = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const SYSTEM_MONO_STACK = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
+export interface StorefrontSeedItem {
+  readonly id: string;
+  readonly title: string;
+  readonly category: string;
+  readonly summary: string;
+  readonly price: number;
+  readonly visual: "lamp" | "keyboard" | "stand" | "dock" | "tray" | "rest";
+}
+
+export const STOREFRONT_SEED_ITEMS: readonly StorefrontSeedItem[] = [
+  {
+    id: "1",
+    title: "Minimal Desk Lamp",
+    category: "Workspace",
+    summary: "Anodized aluminum task light with stepless dimming.",
+    price: 79,
+    visual: "lamp",
+  },
+  {
+    id: "2",
+    title: "Studio Mechanical Keyboard",
+    category: "Hardware",
+    summary: "Gasket-mounted 75% layout with tactile switches.",
+    price: 149,
+    visual: "keyboard",
+  },
+  {
+    id: "3",
+    title: "Acoustic Monitor Stand",
+    category: "Audio",
+    summary: "Vibration-isolated riser for studio monitors and displays.",
+    price: 129,
+    visual: "stand",
+  },
+  {
+    id: "4",
+    title: "Wireless Dock Pro",
+    category: "Hardware",
+    summary: "10-in-1 USB-C hub with 15W magnetic Qi2 charging.",
+    price: 89,
+    visual: "dock",
+  },
+  {
+    id: "5",
+    title: "Modular Cable Tray",
+    category: "Workspace",
+    summary: "Steel under-desk organizer with magnetic routing channels.",
+    price: 39,
+    visual: "tray",
+  },
+  {
+    id: "6",
+    title: "Ergonomic Wrist Rest",
+    category: "Workspace",
+    summary: "Low-profile memory foam support with non-slip base.",
+    price: 29,
+    visual: "rest",
+  },
+];
+
+function svgShapeSet(visual: string | undefined): string {
+  switch (visual) {
+    case "lamp":
+      return '<path d="M56 84h48M80 84V36l26-12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M98 18l24 10-8 10-22-10Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.75" /><path d="M94 36l-12 22m24-16l8 22" stroke="var(--accent)" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 3" />';
+    case "keyboard":
+      return '<rect x="24" y="30" width="112" height="44" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.75" /><rect x="32" y="38" width="16" height="8" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.25" /><rect x="52" y="38" width="76" height="8" rx="2" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" /><rect x="32" y="50" width="96" height="8" rx="2" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" /><rect x="46" y="61" width="68" height="6" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.25" />';
+    case "stand":
+      return '<rect x="26" y="36" width="108" height="10" rx="3" fill="var(--surface)" stroke="currentColor" stroke-width="1.75" /><path d="M36 46v26M124 46v26M28 72h16M116 72h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="52" cy="60" r="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" /><circle cx="108" cy="60" r="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" /><rect x="68" y="56" width="24" height="12" rx="2" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.25" />';
+    case "dock":
+      return '<rect x="34" y="42" width="92" height="32" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.75" /><circle cx="64" cy="36" r="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" /><rect x="46" y="55" width="12" height="6" rx="1.5" fill="currentColor" stroke="none" opacity="0.65" /><rect x="64" y="55" width="12" height="6" rx="1.5" fill="currentColor" stroke="none" opacity="0.65" /><circle cx="110" cy="58" r="3" fill="var(--accent)" />';
+    case "tray":
+      return '<path d="M24 40h112v14a8 8 0 0 1-8 8H32a8 8 0 0 1-8-8V40Z" fill="var(--surface)" stroke="currentColor" stroke-width="1.75" /><path d="M40 40V28M120 40V28" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" /><path d="M38 50h24M74 50h18M104 50h18" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" /><path d="M52 62c0 12 28 12 28 20" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.75" stroke-linecap="round" fill="none" />';
+    default:
+      return '<rect x="26" y="44" width="108" height="22" rx="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.75" /><rect x="34" y="49" width="92" height="12" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.25" /><path d="M42 74h76" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round" />';
+  }
+}
+
+export function renderStorefrontSvgHtml(visual: string | undefined): string {
+  return `<svg class="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">${svgShapeSet(visual)}</svg>`;
+}
+
+export function buildAstroStorefrontArtwork(visualExpr: string): string {
+  return `{${visualExpr} === "lamp" ? (
+    ${renderStorefrontSvgHtml("lamp")}
+  ) : ${visualExpr} === "keyboard" ? (
+    ${renderStorefrontSvgHtml("keyboard")}
+  ) : ${visualExpr} === "stand" ? (
+    ${renderStorefrontSvgHtml("stand")}
+  ) : ${visualExpr} === "dock" ? (
+    ${renderStorefrontSvgHtml("dock")}
+  ) : ${visualExpr} === "tray" ? (
+    ${renderStorefrontSvgHtml("tray")}
+  ) : (
+    ${renderStorefrontSvgHtml("rest")}
+  )}`;
+}
+
+export function buildStorefrontArtworkJsx(): string {
+  return `function StorefrontArtwork({ visual }: { visual?: string | undefined }) {
+  switch (visual) {
+    case "lamp":
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <path d="M56 84h48M80 84V36l26-12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M98 18l24 10-8 10-22-10Z" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.75" />
+          <path d="M94 36l-12 22m24-16l8 22" stroke="var(--accent)" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 3" />
+        </svg>
+      );
+    case "keyboard":
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <rect x="24" y="30" width="112" height="44" rx="6" fill="var(--surface)" stroke="currentColor" strokeWidth="1.75" />
+          <rect x="32" y="38" width="16" height="8" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.25" />
+          <rect x="52" y="38" width="76" height="8" rx="2" fill="var(--surface-subtle)" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.25" />
+          <rect x="32" y="50" width="96" height="8" rx="2" fill="var(--surface-subtle)" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.25" />
+          <rect x="46" y="61" width="68" height="6" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.25" />
+        </svg>
+      );
+    case "stand":
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <rect x="26" y="36" width="108" height="10" rx="3" fill="var(--surface)" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M36 46v26M124 46v26M28 72h16M116 72h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="52" cy="60" r="8" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.5" />
+          <circle cx="108" cy="60" r="8" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.5" />
+          <rect x="68" y="56" width="24" height="12" rx="2" fill="var(--surface-subtle)" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.25" />
+        </svg>
+      );
+    case "dock":
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <rect x="34" y="42" width="92" height="32" rx="6" fill="var(--surface)" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="64" cy="36" r="14" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.5" />
+          <rect x="46" y="55" width="12" height="6" rx="1.5" fill="currentColor" opacity="0.65" />
+          <rect x="64" y="55" width="12" height="6" rx="1.5" fill="currentColor" opacity="0.65" />
+          <circle cx="110" cy="58" r="3" fill="var(--accent)" />
+        </svg>
+      );
+    case "tray":
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <path d="M24 40h112v14a8 8 0 0 1-8 8H32a8 8 0 0 1-8-8V40Z" fill="var(--surface)" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M40 40V28M120 40V28" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          <path d="M38 50h24M74 50h18M104 50h18" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+          <path d="M52 62c0 12 28 12 28 20" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.75" strokeLinecap="round" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className="fe-product-art" width="160" height="100" viewBox="0 0 160 100" fill="none" aria-hidden="true">
+          <rect x="26" y="44" width="108" height="22" rx="10" fill="var(--surface)" stroke="currentColor" strokeWidth="1.75" />
+          <rect x="34" y="49" width="92" height="12" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.25" />
+          <path d="M42 74h76" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}`;
+}
+
+export function buildAngularStorefrontArtworkTemplate(expr: string): string {
+  return `@switch (${expr}) {
+  @case ("lamp") { ${renderStorefrontSvgHtml("lamp")} }
+  @case ("keyboard") { ${renderStorefrontSvgHtml("keyboard")} }
+  @case ("stand") { ${renderStorefrontSvgHtml("stand")} }
+  @case ("dock") { ${renderStorefrontSvgHtml("dock")} }
+  @case ("tray") { ${renderStorefrontSvgHtml("tray")} }
+  @default { ${renderStorefrontSvgHtml("rest")} }
+}`;
+}
+
 interface FontStacks {
   readonly display: string;
   readonly sans: string;
@@ -675,6 +845,13 @@ function buildSharedStarterStyles(): string {
     color: var(--ink-muted);
   }
 
+  .fe-store-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+    gap: 1.375rem;
+    padding-block: 1rem 2rem;
+  }
+
   .fe-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16.5rem, 1fr));
@@ -692,6 +869,36 @@ function buildSharedStarterStyles(): string {
     background-color: var(--surface-elevated);
     box-shadow: var(--shadow-card);
     align-content: start;
+  }
+
+  .fe-product-card {
+    container-type: inline-size;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--shadow-card);
+    transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  .fe-product-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+    transform: translateY(-2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fe-product-card,
+    .fe-product-art {
+      transition: none;
+    }
+
+    .fe-product-card:hover,
+    .fe-product-card:hover .fe-product-art {
+      transform: none;
+    }
   }
 
   .fe-icon-box {
@@ -725,35 +932,148 @@ function buildSharedStarterStyles(): string {
     position: relative;
     display: grid;
     place-items: center;
-    block-size: 9.5rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    aspect-ratio: 16 / 10;
+    border-block-end: 1px solid var(--border);
     background-color: var(--surface-subtle);
-    background-image: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 12%, var(--surface-subtle)),
-      var(--surface)
-    );
-    color: var(--ink-muted);
+    background-image:
+      radial-gradient(
+        75% 75% at 50% 42%,
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        transparent 72%
+      ),
+      linear-gradient(160deg, var(--surface-subtle), var(--surface));
+    color: var(--ink);
     overflow: hidden;
+  }
+
+  .fe-product-art {
+    inline-size: 56%;
+    block-size: auto;
+    transition: transform 220ms ease;
+  }
+
+  .fe-product-card:hover .fe-product-art {
+    transform: scale(1.04);
   }
 
   .fe-card-badge {
     position: absolute;
-    inset-block-start: 0.625rem;
-    inset-inline-start: 0.625rem;
-    padding-block: 0.1875rem;
-    padding-inline: 0.5rem;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    padding-block: 0.2rem;
+    padding-inline: 0.55rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background-color: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
+    background-color: color-mix(in srgb, var(--surface) 84%, transparent);
+    backdrop-filter: blur(8px);
     color: var(--ink);
     font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .fe-product-body {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.5rem;
+    padding: 1.125rem 1.25rem 1.25rem;
+  }
+
+  .fe-product-title {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .fe-product-summary {
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .fe-product-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-start: 0.625rem;
+    padding-block-start: 0.875rem;
+    border-block-start: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   }
 
   .fe-price {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.015em;
+  }
+
+  .fe-btn-cart {
+    padding-block: 0.4375rem;
+    padding-inline: 0.8125rem;
+    border: 1px solid color-mix(in srgb, var(--border) 85%, var(--accent));
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-subtle);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .fe-btn-cart:hover {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .fe-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.125rem;
+    block-size: 2.125rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-subtle);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .fe-icon-btn:hover {
+    background-color: var(--surface);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  .fe-cart-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.4375rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-subtle);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .fe-cart-btn:hover {
+    border-color: var(--accent);
+  }
+
+  .fe-cart-count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.375rem;
+    block-size: 1.375rem;
+    padding-inline: 0.3rem;
+    border-radius: 999px;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -790,24 +1110,33 @@ function buildSharedStarterStyles(): string {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding-inline: 0.625rem;
+    padding-inline: 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background-color: var(--surface);
     color: var(--ink-muted);
+    flex: 1 1 14rem;
+    max-inline-size: 26rem;
+    min-block-size: 2.25rem;
   }
 
   .fe-search-wrap input {
     border: 0;
     background: transparent;
-    padding-block: 0.4375rem;
+    padding-block: 0.375rem;
     color: var(--ink);
     font-size: 0.875rem;
-    inline-size: 12rem;
+    inline-size: 100%;
+    min-inline-size: 0;
   }
 
   .fe-search-wrap input:focus {
     outline: none;
+  }
+
+  .fe-search-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
   }
 
   .fe-kbd {
@@ -818,6 +1147,7 @@ function buildSharedStarterStyles(): string {
     background-color: var(--surface-subtle);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
+    flex-shrink: 0;
   }
 
   .fe-card-meta {
@@ -839,6 +1169,7 @@ function buildSharedStarterStyles(): string {
 
   .fe-input,
   .fe-select {
+    min-block-size: 2.25rem;
     padding-block: 0.4375rem;
     padding-inline: 0.75rem;
     border: 1px solid var(--border);
@@ -846,30 +1177,128 @@ function buildSharedStarterStyles(): string {
     background-color: var(--surface);
     color: var(--ink);
     font-size: 0.875rem;
+    line-height: 1.4;
+    color-scheme: inherit;
+  }
+
+  .fe-select {
+    padding-inline-end: 1.75rem;
+    cursor: pointer;
+  }
+
+  @supports (appearance: base-select) {
+    .fe-select,
+    .fe-select::picker(select) {
+      appearance: base-select;
+    }
+
+    .fe-select {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-inline-size: 10.5rem;
+      padding-inline: 0.75rem;
+      background-color: var(--surface-elevated);
+    }
+
+    .fe-select::picker(select) {
+      padding: 0.3125rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-elevated);
+      color: var(--ink);
+      box-shadow: var(--shadow-card);
+    }
+
+    .fe-select::picker-icon {
+      color: var(--ink-muted);
+    }
+
+    .fe-select option {
+      padding-block: 0.375rem;
+      padding-inline: 0.625rem;
+      border-radius: calc(var(--radius-sm) - 2px);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .fe-select option:hover,
+    .fe-select option:checked {
+      background-color: var(--accent-soft);
+      color: color-mix(in srgb, var(--accent) 85%, var(--ink));
+    }
+  }
+
+  .fe-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding-block: 0.375rem;
+    padding-inline: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background-color: var(--surface-elevated);
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .fe-chip:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  .fe-chip.is-active {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+    background-color: var(--accent-soft);
+    color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  }
+
+  .fe-sort-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
   }
 
   .fe-banner {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    margin-block: 1.75rem 1.25rem;
-    padding: 2rem;
+    margin-block: 1.75rem 1.375rem;
+    padding: clamp(1.75rem, 3vw, 2.5rem);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    background: linear-gradient(
-      135deg,
-      var(--surface-elevated),
-      color-mix(in srgb, var(--accent) 8%, var(--surface-subtle))
-    );
+    background-color: var(--surface-elevated);
+    background-image:
+      radial-gradient(
+        55% 80% at 88% 20%,
+        color-mix(in srgb, var(--accent) 18%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(to right, color-mix(in srgb, var(--border) 28%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border) 28%, transparent) 1px, transparent 1px);
+    background-size: 100% 100%, 2.5rem 2.5rem, 2.5rem 2.5rem;
     box-shadow: var(--shadow-card);
   }
 
   .fe-banner h1 {
-    margin: 0.625rem 0 0.5rem;
+    margin: 0.75rem 0 0.5rem;
+    max-inline-size: 26ch;
     font-size: clamp(1.625rem, 1rem + 1.8vw, 2.25rem);
     line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  .fe-banner p {
+    margin: 0;
+    max-inline-size: 54ch;
   }
 
   .fe-filter-bar {
@@ -878,7 +1307,15 @@ function buildSharedStarterStyles(): string {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding-block: 0.75rem 0.5rem;
+    padding-block: 0.5rem 0.25rem;
+  }
+
+  .fe-empty-state {
+    padding: 2.5rem 1.5rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    color: var(--ink-muted);
   }
 
   .fe-shell {
@@ -1086,6 +1523,24 @@ function buildSharedStarterStyles(): string {
     border-block-start: 1px solid var(--border);
     color: var(--ink-muted);
     font-size: 0.8125rem;
+  }
+
+  .fe-badge-row {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .fe-footer-badge {
+    padding-block: 0.1875rem;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background-color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 }`;
 }

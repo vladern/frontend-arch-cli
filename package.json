@@ -1,6 +1,6 @@
 {
   "name": "create-fe-arch",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Interactive CLI that recommends and scaffolds modern frontend architectures and AI-augmented engineering guardrails.",
   "type": "module",
   "license": "MIT",

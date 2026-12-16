@@ -1,5 +1,6 @@
 # create-fe-arch
 
+[![npm version](https://img.shields.io/npm/v/create-fe-arch)](https://www.npmjs.com/package/create-fe-arch)
 [![CI](https://github.com/vladern/frontend-arch-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/vladern/frontend-arch-cli/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20ESM-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Biome](https://img.shields.io/badge/Lint%20%26%20Format-Biome-60A5FA)](https://biomejs.dev/)
@@ -12,7 +13,7 @@ An interactive TypeScript CLI that guides developers and teams through scaffoldi
 ## Preview
 
 ```text
-┌  create-fe-arch v0.1.0 — Architecture & Agentic Scaffolder
+┌  create-fe-arch v0.2.0 — Architecture & Agentic Scaffolder
 │
 ◇  Project name (kebab-case):
 │  acme-saas
@@ -42,7 +43,25 @@ An interactive TypeScript CLI that guides developers and teams through scaffoldi
 └  Ready to build!
 ```
 
-### Generated Output (Mobile Lighthouse)
+### Starter Previews by Page Type
+
+Each product nature scaffolds a tailored UI shell, Light/Dark theme tokens, and interactive starter controls—never an empty white page:
+
+#### 1. Public / Marketing Landing (`marketing`)
+
+![Marketing landing starter built with Astro 7, Tailwind CSS v4, emerald theme, and editorial fonts](assets/preview-marketing.png)
+
+#### 2. Dynamic SaaS Storefront (`saas`)
+
+![SaaS storefront starter built with Next.js 16, Vanilla CSS tokens, emerald theme, category filtering, and cart state](assets/preview-storefront.png)
+
+#### 3. Enterprise Backoffice (`enterprise` — Dashboard & Standalone `/login`)
+
+![Enterprise backoffice workspace built with Angular 22, sidebar navigation, KPIs, and inventory table](assets/preview-backoffice.png)
+
+![Enterprise backoffice standalone login route with accessible form validation](assets/preview-backoffice-login.png)
+
+#### 4. Mobile Core Web Vitals Baseline
 
 ![Generated Astro marketing starter scoring 100/100/100/100 and 2/2 on Mobile Lighthouse](assets/lighthouse-mobile.jpg)
 
@@ -74,16 +93,16 @@ pnpx create-fe-arch my-app
 ## Interactive Decision Tree
 
 1. **Product Nature → Framework Recommendation**
-   - **Public / Marketing / SEO-critical site** → **Astro** (Zero-JS by default, Islands Architecture, optimal Core Web Vitals).
-   - **Dynamic Web App / SaaS / SSR & ISR** → **Next.js** (App Router, Server Actions, React ecosystem).
-   - **Enterprise Backoffice / Complex structured state** → **Angular** (Signals, native DI, scalable team conventions).
+   - **Public / Marketing / SEO-critical site** → **Astro 7** (Zero-JS by default, Islands Architecture, optimal Core Web Vitals).
+   - **Dynamic Web App / SaaS / SSR & ISR** → **Next.js 16** (App Router, Server Components, Server Actions, Turbopack).
+   - **Enterprise Backoffice / Complex structured state** → **Angular 22** (Signals, native DI with `InjectionToken`/`useFactory`, folder-per-component routing via `app.routes.ts` and separated `.ts`/`.html`/`.css` files, plus a standalone `/login` page with `Sign out` flow in `enterprise` starters across all 3 frameworks).
    - *Explicit Overrides:* You can accept the recommendation or override it explicitly. Every override logs concrete risks and mitigations both in the terminal and in the generated `ARCHITECTURE.md`.
 2. **Domain Complexity → Architecture Pattern**
    - **Pragmatic Modular / Feature-Sliced** (`src/features/`, `src/shared/`) for MVPs, medium complexity, and small teams optimizing for delivery speed.
-   - **Hexagonal Architecture (Ports & Adapters)** (`src/layout/`, framework router, `src/components/pages/<page>/<section>/{ui,domain,infrastructure}` with optional `application/` on-demand, `src/components/shared/`, `src/shared/utils/`) with typed ports and dependency inversion for complex business logic or multiple data sources.
+   - **Hexagonal Architecture + DDD (Ports & Adapters)** (`src/layout/`, thin framework router, `src/components/pages/<page>/<section>/{domain,application,infrastructure,ui}`, `src/components/shared/`, `src/shared/{domain,utils}/`) inspired by CodelyTV DDD patterns: Entities (`fromPrimitives`/`toPrimitives`), Value Objects (`ItemTitle`, `ItemPrice`, shared `ValueObject`), `ItemCriteria`, typed Repository Ports, explicit `application/` use cases (`ItemsFinder`, `ItemsByCriteriaSearcher`), and `InMemoryItemRepository`.
 3. **Agentic Mode & Quality Rigor → AI & Guardrails Setup**
    - **Fast Prototype / Low-Token Mode** for compact agent docs and minimal ceremony.
-   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates (with an optional **CodeGraph MCP** opt-in explaining its AST-graph token savings and trade-offs), strict ESLint 10 Flat Config + `eslint-plugin-boundaries` + `eslint-config-prettier/flat`, Prettier + `.editorconfig`, strict `tsconfig.json`, baseline `.github/workflows/ci.yml`, `.env.example`, Husky pre-commit hooks, and Vitest + Testing Library. Post-scaffold, the CLI can run `git init` (so Husky activates cleanly), `npm install`, and guided opt-in setup for `gentle-ai` / `codegraph`.
+   - **Production / Strict TDD + Agentic Guardrails** for full `CLAUDE.md` / `AGENTS.md` protocols, GentleAI-compatible rules (`.gentleai/`), `.mcp.json` templates (with an optional **CodeGraph MCP** opt-in explaining its AST-graph token savings and trade-offs), strict ESLint 10 Flat Config + `eslint-plugin-boundaries` (`shared-domain`, `section-domain`, `section-application`, `section-infrastructure`, `section-ui`) + `eslint-config-prettier/flat`, Prettier + `.editorconfig`, strict TypeScript 6.0 (`exactOptionalPropertyTypes`), baseline `.github/workflows/ci.yml`, `.env.example`, Husky pre-commit hooks, and Vitest 5 + Testing Library (Object Mother `ItemMother`, `ItemRepositoryMock`, and use-case tests). Post-scaffold, the CLI can run `git init` (so Husky activates cleanly), `npm install`, and guided opt-in setup for `gentle-ai` / `codegraph`.
 4. **Styling Approach → CSS Strategy**
    - **Tailwind CSS v4 (`@import "tailwindcss"` + `@theme inline`)** recommended for Modular MVPs and Low-Token AI workflows (styles co-located with markup, fast iteration).
    - **Modern Vanilla CSS (`@layer` + `:root` design tokens + logical properties)** recommended for Strict TDD + Hexagonal (zero external styling dependencies and standard web longevity). Explicit overrides log trade-offs in `ARCHITECTURE.md`.
@@ -108,12 +127,12 @@ pnpx create-fe-arch my-app
 
 ### 2. Modular vs. Hexagonal Architecture
 
-| Dimension | Pragmatic Modular / Feature-Sliced | Hexagonal Architecture (Ports & Adapters) |
+| Dimension | Pragmatic Modular / Feature-Sliced | Hexagonal Architecture + DDD (Ports & Adapters) |
 | :--- | :--- | :--- |
 | **Best For** | MVPs, fast-moving product teams, thin-to-medium domain logic | Multiple data sources, critical business invariants, long-lived apps needing framework decoupling |
-| **Folder Layout** | `src/features/<name>/`, `src/shared/` | `src/layout/`, router, `src/components/pages/<page>/<section>/{ui,domain,infrastructure}` *(+ optional `application/`)*, `src/components/shared/`, `src/shared/utils/` |
-| **Delivery Speed (Day 1)** | High — minimal files and indirection | Moderate — requires defining ports, adapters, and composition root |
-| **Testability of Core Rules** | Good when feature services stay pure | Excellent — domain rules, presenters, and optional orchestrators test in milliseconds with zero framework/network mocks |
+| **Folder Layout** | `src/features/<name>/`, `src/shared/` | `src/layout/`, router, `src/components/pages/<page>/<section>/{domain,application,infrastructure,ui}`, `src/components/shared/`, `src/shared/{domain,utils}/` |
+| **Delivery Speed (Day 1)** | High — minimal files and indirection | Moderate — requires Entities, Value Objects, ports, use cases, adapters, and composition root |
+| **Testability of Core Rules** | Good when feature services stay pure | Excellent — use cases, Entities/VOs, Criteria, and presenters test in milliseconds via Object Mothers & Port Mocks |
 | **Over-Engineering Risk** | Low (risk is gradual coupling if boundaries erode) | High on simple CRUD apps (pass-through adapters and DTO boilerplate without real payoff) |
 
 > **Rule of thumb:** Start **Modular** unless you already have complex invariants, multiple backends/adapters, or strict compliance/decoupling requirements. If a single feature grows complex later, promote *that slice* to Hexagonal instead of forcing ceremony across every screen.

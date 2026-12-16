@@ -129,8 +129,17 @@ describe("CLI — Interactive Orchestrator", () => {
     const cwd = await createTempDir();
     const { adapter, logs } = createScriptedAdapter({
       text: ["saas-hub"],
-      select: ["saas", "complex", "strict-tdd", "ocean"],
-      confirm: [true, true, true, true, true, true, true, true, true],
+      select: [
+        "saas",
+        "nextjs",
+        "complex",
+        "hexagonal",
+        "strict-tdd",
+        "vanilla-css",
+        "ocean",
+        "modern-sans",
+      ],
+      confirm: [true, true, true, true, true],
     });
     const { toolRunner, executed } = createFakeToolRunner(["git", "gentle-ai", "codegraph"]);
 
@@ -172,6 +181,13 @@ describe("CLI — Interactive Orchestrator", () => {
         (entry) => entry.kind === "note" && entry.message.includes("Typography & Web Font Loading"),
       ),
     ).toBe(true);
+    const wizardNotes = logs.filter(
+      (entry) => entry.kind === "note" && !entry.message.startsWith("Project Blueprint Summary:"),
+    );
+    expect(wizardNotes.length).toBeGreaterThanOrEqual(4);
+    for (const noteEntry of wizardNotes) {
+      expect(noteEntry.message.split("\n").length).toBeLessThanOrEqual(3);
+    }
     expect(await readFile(path.join(projectDir, "src/app/globals.css"), "utf8")).toContain(
       "@layer",
     );
@@ -210,8 +226,17 @@ describe("CLI — Interactive Orchestrator", () => {
     const cwd = await createTempDir();
     const { adapter } = createScriptedAdapter({
       text: ["saas-no-cg"],
-      select: ["saas", "complex", "strict-tdd", "ocean"],
-      confirm: [true, true, true, true, false, true, false],
+      select: [
+        "saas",
+        "nextjs",
+        "complex",
+        "hexagonal",
+        "strict-tdd",
+        "vanilla-css",
+        "ocean",
+        "modern-sans",
+      ],
+      confirm: [false, true, false],
     });
     const { toolRunner, executed } = createFakeToolRunner(["gentle-ai"]);
 
@@ -249,10 +274,6 @@ describe("CLI — Interactive Orchestrator", () => {
         "system", // Step 5 override typography -> system
       ],
       confirm: [
-        false, // Reject astro recommendation
-        false, // Reject modular recommendation
-        false, // Reject tailwind recommendation
-        false, // Reject editorial typography recommendation
         true, // Confirm scaffold
         false, // Decline npm install
       ],

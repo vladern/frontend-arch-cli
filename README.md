@@ -17,21 +17,27 @@ An interactive TypeScript CLI that guides developers and teams through scaffoldi
 ◇  Project name (kebab-case):
 │  acme-saas
 │
-◇  Step 1/3 — What is the nature of your product?
-│  Dynamic Web App / SaaS / SSR & ISR
+◇  Step 1/5 — What is your product?
+│  Dynamic Web App / SaaS
 │
 ├  Recommended Framework: Next.js ─────────────────────────────────────────╮
-│  App Router, Server Components, Server Actions, and SSR/ISR fit dynamic  │
-│  SaaS products that balance rich interactivity with server rendering.    │
+│  Why: App Router, Server Components, Server Actions, and SSR/ISR fit     │
+│  dynamic SaaS products that balance interactivity with server rendering. │
 ╰──────────────────────────────────────────────────────────────────────────╯
-◇  Accept recommended framework (Next.js)? › Yes
+◇  Choose framework:
+│  Next.js (Recommended)
 │
-◇  Step 2/3 — What is your domain complexity?
-│  Multiple data sources, critical business rules, or strict decoupling
-│  → Recommends Hexagonal Architecture (Ports & Adapters)
+◇  Step 2/5 — What is your domain complexity?
+│  Complex domain or multiple sources
 │
-◇  Step 3/3 — Choose AI Agentic Mode & Quality Rigor:
-│  Production / Strict TDD + Agentic Guardrails
+◇  Step 3/5 — Choose AI mode & quality rigor:
+│  Production / Strict TDD
+│
+◇  Step 4/5 — Choose styling & theme:
+│  Modern Vanilla CSS (Recommended) · Ocean (Recommended)
+│
+◇  Step 5/5 — Choose typography preset:
+│  Modern Sans (Inter + JetBrains Mono) (Recommended)
 │
 └  Ready to build!
 ```

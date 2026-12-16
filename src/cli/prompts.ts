@@ -157,12 +157,37 @@ export function createClackAdapter(): PromptAdapter {
 function fontLoaderExplanationFor(framework: Framework): string {
   switch (framework) {
     case "nextjs":
-      return "Next.js loads web fonts via built-in next/font/google (self-hosted at build time with automatic fallback metrics for 0 CLS).";
+      return "self-hosted at build time via next/font/google (0 CLS).";
     case "astro":
-      return "Astro self-hosts variable fonts locally via @fontsource-variable/* (zero third-party Google Fonts requests, fast LCP, GDPR-safe).";
+      return "self-hosted locally via @fontsource-variable/* (fast LCP, no Google Fonts requests).";
     case "angular":
-      return "Angular bundles self-hosted variable fonts via @fontsource-variable/* in angular.json styles (zero third-party runtime requests).";
+      return "bundled locally via @fontsource-variable/* in angular.json (no external requests).";
   }
+}
+
+function fontWhyFor(productNature: ProductNature): string {
+  switch (productNature) {
+    case "marketing":
+      return "Display typography builds brand identity while local fonts protect LCP and CLS.";
+    case "saas":
+      return "Consistent UI sans + mono keep dense controls, IDs, and SKUs sharp across OSes.";
+    case "enterprise":
+      return "Native system-ui avoids font downloads and gives instant paint for internal tables.";
+  }
+}
+
+function prioritizeRecommended<T extends string>(
+  options: readonly SelectOption<T>[],
+  recommended: T,
+): SelectOption<T>[] {
+  const preferred = options
+    .filter((option) => option.value === recommended)
+    .map((option) => ({
+      ...option,
+      label: `${option.label} (Recommended)`,
+    }));
+  const alternatives = options.filter((option) => option.value !== recommended);
+  return [...preferred, ...alternatives];
 }
 
 export async function collectWizardInput(
@@ -191,21 +216,21 @@ export async function collectWizardInput(
   }
 
   const productNature = await adapter.select<ProductNature>({
-    message: "Step 1/5 — What is the nature of your product?",
+    message: "Step 1/5 — What is your product?",
     options: [
       {
         value: "marketing",
-        label: "Public / Marketing / SEO-critical site",
-        hint: "Content-heavy, Core Web Vitals priority",
+        label: "Marketing / SEO site",
+        hint: "Content-first, Core Web Vitals priority",
       },
       {
         value: "saas",
-        label: "Dynamic Web App / SaaS / SSR & ISR",
-        hint: "Authenticated workflows, rich interactivity",
+        label: "Dynamic Web App / SaaS",
+        hint: "SSR/ISR, auth workflows, rich interactivity",
       },
       {
         value: "enterprise",
-        label: "Enterprise Backoffice / Complex structured state",
+        label: "Enterprise Backoffice",
         hint: "Large teams, dense forms, native DI",
       },
     ],
@@ -215,36 +240,27 @@ export async function collectWizardInput(
   }
 
   const frameworkRec = recommendFramework(productNature);
-  adapter.note(
-    `${frameworkRec.rationale}\n\n${frameworkRec.highlights.map((h) => `• ${h}`).join("\n")}`,
-    `Recommended Framework: ${frameworkRec.label}`,
-  );
+  adapter.note(`Why: ${frameworkRec.rationale}`, `Recommended Framework: ${frameworkRec.label}`);
 
-  const acceptFramework = await adapter.confirm({
-    message: `Accept recommended framework (${frameworkRec.label})?`,
-    initialValue: true,
+  const chosenFramework = await adapter.select<Framework>({
+    message: "Choose framework:",
+    options: prioritizeRecommended(
+      [
+        { value: "astro", label: "Astro", hint: "Zero-JS by default, Islands" },
+        { value: "nextjs", label: "Next.js", hint: "App Router, React, SSR & ISR" },
+        { value: "angular", label: "Angular", hint: "Signals, native DI, enterprise conventions" },
+      ],
+      frameworkRec.value,
+    ),
+    initialValue: frameworkRec.value,
   });
-  if (acceptFramework === null) {
+  if (chosenFramework === null) {
     return null;
   }
 
-  let frameworkOverride: Framework | undefined;
-  if (!acceptFramework) {
-    const chosenFramework = await adapter.select<Framework>({
-      message: "Choose framework override:",
-      options: [
-        { value: "astro", label: "Astro", hint: "Zero-JS by default, Islands Architecture" },
-        { value: "nextjs", label: "Next.js", hint: "App Router, Server Actions, React ecosystem" },
-        { value: "angular", label: "Angular", hint: "Signals, native DI, enterprise structure" },
-      ],
-      initialValue: frameworkRec.value,
-    });
-    if (chosenFramework === null) {
-      return null;
-    }
-    frameworkOverride = chosenFramework;
-
-    const tradeoff = evaluateFrameworkTradeoff(productNature, chosenFramework);
+  const frameworkOverride = chosenFramework !== frameworkRec.value ? chosenFramework : undefined;
+  if (frameworkOverride !== undefined) {
+    const tradeoff = evaluateFrameworkTradeoff(productNature, frameworkOverride);
     if (tradeoff !== null) {
       adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
     }
@@ -255,13 +271,13 @@ export async function collectWizardInput(
     options: [
       {
         value: "pragmatic",
-        label: "MVP, medium complexity, or small team prioritizing delivery speed",
-        hint: "Recommends Pragmatic Modular / Feature-Sliced",
+        label: "MVP or medium complexity",
+        hint: "Fast delivery, thin-to-medium business logic",
       },
       {
         value: "complex",
-        label: "Multiple data sources, critical business rules, or strict decoupling",
-        hint: "Recommends Hexagonal Architecture (Ports & Adapters)",
+        label: "Complex domain or multiple sources",
+        hint: "Strict decoupling, typed Ports & Adapters",
       },
     ],
   });
@@ -271,59 +287,49 @@ export async function collectWizardInput(
 
   const archRec = recommendArchitecture(domainComplexity);
   adapter.note(
-    `${archRec.rationale}\n\n${archRec.highlights.map((h) => `• ${h}`).join("\n")}`,
+    `Why: ${domainComplexity === "complex" ? "Isolates business rules behind typed ports for testable decoupling." : "Ships vertical feature slices fast without extra boilerplate."}`,
     `Recommended Architecture: ${archRec.label}`,
   );
 
-  const acceptArchitecture = await adapter.confirm({
-    message: `Accept recommended architecture (${archRec.label})?`,
-    initialValue: true,
+  const chosenArch = await adapter.select<ArchitecturePattern>({
+    message: "Choose architecture:",
+    options: prioritizeRecommended(
+      [
+        { value: "modular", label: "Pragmatic Modular", hint: "src/features/, src/shared/" },
+        {
+          value: "hexagonal",
+          label: "Hexagonal (Ports & Adapters)",
+          hint: "Vertical slices with domain/infra/ui",
+        },
+      ],
+      archRec.value,
+    ),
+    initialValue: archRec.value,
   });
-  if (acceptArchitecture === null) {
+  if (chosenArch === null) {
     return null;
   }
 
-  let architectureOverride: ArchitecturePattern | undefined;
-  if (!acceptArchitecture) {
-    const chosenArch = await adapter.select<ArchitecturePattern>({
-      message: "Choose architecture override:",
-      options: [
-        {
-          value: "modular",
-          label: "Pragmatic Modular / Feature-Sliced",
-          hint: "src/features/, src/shared/",
-        },
-        {
-          value: "hexagonal",
-          label: "Hexagonal Architecture (Ports & Adapters)",
-          hint: "layout/, components/pages/<page>/<section>/{ui,domain,infrastructure}, components/shared/, shared/utils/",
-        },
-      ],
-      initialValue: archRec.value,
-    });
-    if (chosenArch === null) {
-      return null;
-    }
-    architectureOverride = chosenArch;
-
-    const tradeoff = evaluateArchitectureTradeoff(domainComplexity, chosenArch);
+  const architectureOverride = chosenArch !== archRec.value ? chosenArch : undefined;
+  if (architectureOverride !== undefined) {
+    const tradeoff = evaluateArchitectureTradeoff(domainComplexity, architectureOverride);
     if (tradeoff !== null) {
       adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
     }
   }
 
   const agenticMode = await adapter.select<AgenticMode>({
-    message: "Step 3/5 — Choose AI Agentic Mode & Quality Rigor:",
+    message: "Step 3/5 — Choose AI mode & quality rigor:",
     options: [
       {
         value: "low-token",
-        label: "Fast Prototype / Low-Token Mode",
-        hint: "Compact CLAUDE.md/AGENTS.md, minimal linter, rapid iteration",
+        label: "Fast Prototype / Low-Token",
+        hint: "Compact AI docs, light lint, rapid iteration",
       },
       {
         value: "strict-tdd",
-        label: "Production / Strict TDD + Agentic Guardrails",
-        hint: "Detailed rules, GentleAI layout, MCP template, ESLint 9 + boundaries, Vitest + Testing Library, pre-commit",
+        label: "Production / Strict TDD",
+        hint: "Full AI guardrails, ESLint 9, Vitest, CI, Husky",
       },
     ],
   });
@@ -331,142 +337,106 @@ export async function collectWizardInput(
     return null;
   }
 
-  const chosenArchitecture = architectureOverride ?? archRec.value;
-  const stylingRec = recommendStyling(chosenArchitecture, agenticMode);
+  const stylingRec = recommendStyling(chosenArch, agenticMode);
   adapter.note(
-    `${stylingRec.rationale}\n\n${stylingRec.highlights.map((h) => `• ${h}`).join("\n")}`,
+    `Why: ${stylingRec.value === "vanilla-css" ? "Zero CSS dependencies and native scoping fit Hexagonal longevity." : "Utility-first tokens speed up MVP and low-token AI iterations."}`,
     `Step 4/5 — Recommended Styling: ${stylingRec.label}`,
   );
 
-  const acceptStyling = await adapter.confirm({
-    message: `Accept recommended styling (${stylingRec.label})?`,
-    initialValue: true,
-  });
-  if (acceptStyling === null) {
-    return null;
-  }
-
-  let stylingOverride: StylingApproach | undefined;
-  if (!acceptStyling) {
-    const chosenStyling = await adapter.select<StylingApproach>({
-      message: "Choose styling approach override:",
-      options: [
+  const chosenStyling = await adapter.select<StylingApproach>({
+    message: "Choose styling approach:",
+    options: prioritizeRecommended(
+      [
         {
           value: "tailwind",
           label: "Tailwind CSS v4",
-          hint: "Utility-first, @theme CSS-first, ideal for MVPs and low-token AI speed",
+          hint: "Utility-first, @theme inline tokens",
         },
         {
           value: "vanilla-css",
           label: "Modern Vanilla CSS",
-          hint: "Zero styling deps, @layer + :root tokens + native framework scoping",
+          hint: "Zero styling deps, @layer + native scoping",
         },
       ],
-      initialValue: stylingRec.value,
-    });
-    if (chosenStyling === null) {
-      return null;
-    }
-    stylingOverride = chosenStyling;
+      stylingRec.value,
+    ),
+    initialValue: stylingRec.value,
+  });
+  if (chosenStyling === null) {
+    return null;
+  }
 
-    const tradeoff = evaluateStylingTradeoff(stylingRec.value, chosenStyling);
+  const stylingOverride = chosenStyling !== stylingRec.value ? chosenStyling : undefined;
+  if (stylingOverride !== undefined) {
+    const tradeoff = evaluateStylingTradeoff(stylingRec.value, stylingOverride);
+    if (tradeoff !== null) {
+      adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
+    }
+  }
+
+  const recommendedTheme = defaultThemePresetFor(productNature);
+  const themePreset = await adapter.select<ThemePreset>({
+    message: "Choose starter color theme (Light & Dark):",
+    options: prioritizeRecommended(
+      [
+        { value: "ocean", label: "Ocean", hint: "Technical blue (SaaS & dashboards)" },
+        { value: "slate", label: "Slate", hint: "Neutral monochrome (enterprise)" },
+        { value: "emerald", label: "Emerald", hint: "Fresh green (marketing & fintech)" },
+      ],
+      recommendedTheme,
+    ),
+    initialValue: recommendedTheme,
+  });
+  if (themePreset === null) {
+    return null;
+  }
+
+  const fontRec = recommendFontPreset(productNature);
+  adapter.note(
+    `Why: ${fontWhyFor(productNature)}\nLoader (${chosenFramework}): ${fontLoaderExplanationFor(chosenFramework)}`,
+    `Step 5/5 — Typography & Web Font Loading: ${fontRec.label}`,
+  );
+
+  const chosenFont = await adapter.select<FontPreset>({
+    message: "Choose typography preset:",
+    options: prioritizeRecommended(
+      [
+        {
+          value: "editorial",
+          label: "Editorial (Space Grotesk + Inter)",
+          hint: "Self-hosted display + body, 0 CLS",
+        },
+        {
+          value: "modern-sans",
+          label: "Modern Sans (Inter + JetBrains Mono)",
+          hint: "Self-hosted UI + mono, 0 CLS",
+        },
+        {
+          value: "system",
+          label: "System Stack (system-ui)",
+          hint: "Zero font download, native OS",
+        },
+      ],
+      fontRec.value,
+    ),
+    initialValue: fontRec.value,
+  });
+  if (chosenFont === null) {
+    return null;
+  }
+
+  const fontPresetOverride = chosenFont !== fontRec.value ? chosenFont : undefined;
+  if (fontPresetOverride !== undefined) {
+    const tradeoff = evaluateTypographyTradeoff(productNature, fontPresetOverride);
     if (tradeoff !== null) {
       adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
     }
   }
 
   let enableCodeGraph = false;
-  const themePreset = await adapter.select<ThemePreset>({
-    message: "Choose starter color theme (Light & Dark ready):",
-    options: [
-      {
-        value: "ocean",
-        label: "Ocean",
-        hint: "Crisp technical blue accent — great for SaaS & dashboards",
-      },
-      {
-        value: "slate",
-        label: "Slate",
-        hint: "Minimal monochrome neutral — great for enterprise backoffices",
-      },
-      {
-        value: "emerald",
-        label: "Emerald",
-        hint: "Fresh modern green accent — great for marketing & fintech",
-      },
-    ],
-    initialValue: defaultThemePresetFor(productNature),
-  });
-  if (themePreset === null) {
-    return null;
-  }
-
-  const chosenFramework = frameworkOverride ?? frameworkRec.value;
-  const fontRec = recommendFontPreset(productNature);
-  adapter.note(
-    [
-      "Why it matters: Web fonts shape brand hierarchy (especially on marketing sites), while naive external Google Fonts links hurt LCP, cause CLS layout shifts, and leak visitor requests.",
-      "",
-      `How ${chosenFramework} loads them: ${fontLoaderExplanationFor(chosenFramework)}`,
-      "",
-      fontRec.rationale,
-      "",
-      ...fontRec.highlights.map((h) => `• ${h}`),
-    ].join("\n"),
-    `Step 5/5 — Typography & Web Font Loading: ${fontRec.label}`,
-  );
-
-  const acceptTypography = await adapter.confirm({
-    message: `Accept recommended typography (${fontRec.label})?`,
-    initialValue: true,
-  });
-  if (acceptTypography === null) {
-    return null;
-  }
-
-  let fontPresetOverride: FontPreset | undefined;
-  if (!acceptTypography) {
-    const chosenFont = await adapter.select<FontPreset>({
-      message: "Choose typography preset override:",
-      options: [
-        {
-          value: "editorial",
-          label: "Editorial Display (Space Grotesk + Inter)",
-          hint: "Expressive marketing headings + crisp body, self-hosted",
-        },
-        {
-          value: "modern-sans",
-          label: "Modern UI Sans (Inter + JetBrains Mono)",
-          hint: "Clean SaaS UI + monospace for IDs/SKUs, self-hosted",
-        },
-        {
-          value: "system",
-          label: "System Font Stack (system-ui)",
-          hint: "Zero font downloads, zero extra deps, 0 CLS",
-        },
-      ],
-      initialValue: fontRec.value,
-    });
-    if (chosenFont === null) {
-      return null;
-    }
-    fontPresetOverride = chosenFont;
-
-    const tradeoff = evaluateTypographyTradeoff(productNature, chosenFont);
-    if (tradeoff !== null) {
-      adapter.logWarn(`Trade-off logged: ${tradeoff.summary}`);
-    }
-  }
-
   if (agenticMode === "strict-tdd") {
     adapter.note(
-      [
-        "CodeGraph builds a local SQLite knowledge graph (Tree-sitter AST) of your codebase so AI agents can query symbols, call paths, and blast radius in one `codegraph_explore` call instead of burning tokens on repeated grep loops.",
-        "",
-        "• Best for: mid-to-large repos where AI discovery consumes heavy context tokens",
-        "• Trade-offs: AST-based (can miss dynamic DI/template edges); requires the `codegraph` CLI and running `codegraph init`",
-        "• Rule: use it as a navigation accelerator—ESLint, TypeScript, and tests remain the source of truth",
-      ].join("\n"),
+      "Builds a local AST knowledge graph so AI agents find symbols in fewer grep tokens.\nTrade-off: Requires `codegraph` CLI; ESLint, TypeScript, and tests remain the source of truth.",
       "Optional AI Tooling: CodeGraph MCP",
     );
 
